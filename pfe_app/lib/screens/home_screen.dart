@@ -24,14 +24,29 @@ class HomeTab extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Camping Outdoor'),
-      ),
-      body: SingleChildScrollView(
+      backgroundColor: Colors.green[700],
+      body: Container(
+        decoration: BoxDecoration(
+          gradient: LinearGradient(
+            colors: [Colors.green[100]!, Colors.green[300]!, Colors.green[500]!, Colors.green[700]!],
+            begin: Alignment.topLeft,
+          ),
+        ),
+        child: SingleChildScrollView(
         padding: const EdgeInsets.all(16.0),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
+            Padding(
+              padding: const EdgeInsets.all(8.0),
+              child: Center(
+                child: Text(
+                  'Campy outdoor',
+                  style: Theme.of(context).textTheme.headlineMedium?.copyWith(color: Colors.white, fontWeight: FontWeight.bold),
+                ),
+              ),
+            ),
+            SizedBox(height: 26),
             Card(
               child: Padding(
                 padding: const EdgeInsets.all(16.0),
@@ -40,7 +55,7 @@ class HomeTab extends StatelessWidget {
                   children: [
                     Text(
                       'Bienvenue utilisateur!',
-                      style: Theme.of(context).textTheme.headlineSmall,
+                      style: Theme.of(context).textTheme.headlineSmall?.copyWith(color: Colors.green[800], fontWeight: FontWeight.bold),
                     ),
                     const SizedBox(height: 8),
                     const Text(
@@ -89,7 +104,7 @@ class HomeTab extends StatelessWidget {
           ],
         ),
       ),
-    );
+    ));
   }
 }
 

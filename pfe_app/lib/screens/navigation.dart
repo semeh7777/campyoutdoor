@@ -1,7 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:curved_navigation_bar/curved_navigation_bar.dart';
-
-// Tes imports d'écrans
 import 'package:pfe_app/screens/home_screen.dart';
 import 'package:pfe_app/screens/profile.dart';
 import 'package:pfe_app/screens/messages.dart';
@@ -23,7 +21,7 @@ class _NavigationState extends State<Navigation> {
     const HomeTab(),
     const Sites(),
     const Sorties(),
-    const Message(),
+    const Messages(),
     const Profile(),
   ];
 
