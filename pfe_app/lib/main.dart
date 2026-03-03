@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
-import 'package:pfe_app/screens/navigation.dart';
+
+import 'package:pfe_app/screens/splash_screen.dart';
 
 void main() {
   runApp(const MyApp());
@@ -13,7 +14,7 @@ class MyApp extends StatelessWidget {
     return MaterialApp(
       debugShowCheckedModeBanner: false,
       title: 'PFE App',
-      home: const Navigation(),
+      home: const SplashScreen(),
     );
   }
 }

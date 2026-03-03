@@ -405,7 +405,7 @@ class _ParametresPageState extends State<ParametresPage> {
             title: const Text('Notifications'),
             subtitle: const Text('Recevoir les notifications des nouvelles sorties'),
             value: notificationsEnabled,
-            activeColor: Colors.green[700],
+            activeThumbColor: Colors.green[700],
             onChanged: (value) {
               setState(() {
                 notificationsEnabled = value;
@@ -417,7 +417,7 @@ class _ParametresPageState extends State<ParametresPage> {
             title: const Text('Mode sombre'),
             subtitle: const Text('Utiliser un thème sombre dans l’application'),
             value: darkModeEnabled,
-            activeColor: Colors.green[700],
+            activeThumbColor: Colors.green[700],
             onChanged: (value) {
               setState(() {
                 darkModeEnabled = value;
