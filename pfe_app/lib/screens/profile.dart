@@ -11,13 +11,15 @@ class Profile extends StatelessWidget {
     const String userEmail = 'dridisemeh9@gmail.com';
 
     return Scaffold(
-      backgroundColor: Colors.green[700], 
+       backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       body: Container(
         decoration: BoxDecoration(
           gradient: LinearGradient(
-            colors: [Colors.green[100]!, Colors.green[300]!, Colors.green[500]!, Colors.green[700]!],
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
+             colors: Theme.of(context).brightness == Brightness.light
+                ? [const Color.fromARGB(255, 168, 215, 172), const Color.fromARGB(255, 255, 255, 255)]
+                : [const Color(0xFF1B5E20), const Color(0xFF121212)],
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
           ),
         ),
         child: SingleChildScrollView(
