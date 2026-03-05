@@ -1,8 +1,8 @@
+import 'package:flutter/cupertino.dart';
+import 'package:flutter/material.dart';
 import 'package:pfe_app/screens/forgetpass.dart';
 import 'package:pfe_app/screens/navigation.dart';
 import 'package:pfe_app/screens/register_screen.dart';
-import 'package:flutter/cupertino.dart';
-import 'package:flutter/material.dart';
 
 class Login extends StatefulWidget {
   const Login({super.key});
@@ -180,9 +180,7 @@ class _LoginState extends State<Login> {
                           alignment: Alignment.centerRight,
                           child: TextButton(
                             onPressed: (){
-                            Navigator.push(context, 
-                            MaterialPageRoute(
-                            builder: (context)=>ForgetPassword()));
+                            Navigator.push(context, MaterialPageRoute(builder: (_) => const ForgetPassword()));
                         }, 
                         child: Text("Mot de passe oublié ?",
                         style: TextStyle(
@@ -211,9 +209,7 @@ class _LoginState extends State<Login> {
                           onPressed:(){
                             if(_formloginkey.currentState!.validate()){
 
-                              Navigator.push(context, 
-                              MaterialPageRoute(
-                              builder: (context)=>Navigation()));
+                             Navigator.pushReplacement(context, MaterialPageRoute(builder: (_) => const Navigation()));
                             }else{
                               print("email ou password invalid");
                             }
@@ -233,10 +229,8 @@ class _LoginState extends State<Login> {
                                 ),),
                                 TextButton(
                                   onPressed: (){
-                                  Navigator.push(context, 
-                                  MaterialPageRoute(
-                                  builder: (context)=>Register()));
-                                },
+                                    Navigator.push(context, MaterialPageRoute(builder: (_) => const Register()));
+                                  },
                                  child: Text("S'inscrire",
                                  style: TextStyle(
                                   color: Color(0xFF27BA65),

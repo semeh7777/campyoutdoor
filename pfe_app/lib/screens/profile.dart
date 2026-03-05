@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:pfe_app/screens/admin_dashboard.dart';
 import 'package:pfe_app/screens/login_screen.dart';
 
 class Profile extends StatelessWidget {
@@ -118,6 +119,20 @@ class Profile extends StatelessWidget {
                     );
                   },
                 ),
+                 _buildMenuItem(
+                  context,
+                  Icons.admin_panel_settings_rounded,
+                  "Panneau d'Administration",
+                  Colors.red,
+                  () {
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (context) => const AdminDashboard(),
+                      ),
+                    );
+                  },
+                ),
                 _buildMenuItem(
                   context,
                   Icons.settings_suggest_rounded,
@@ -146,6 +161,7 @@ class Profile extends StatelessWidget {
                     );
                   },
                 ),
+               
               ]),
         
               const SizedBox(height: 20),

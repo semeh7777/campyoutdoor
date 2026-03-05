@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:pfe_app/screens/explore_page.dart';
 import 'package:pfe_app/screens/sorties.dart';
-import 'package:go_router/go_router.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -207,10 +206,10 @@ class _HomeTabState extends State<HomeTab> with TickerProviderStateMixin {
                           ],
                           onTap: () => Navigator.push(
                             context,
-                            MaterialPageRoute(
-                                builder: (_) => const ExplorerPage()),
+                            MaterialPageRoute(builder: (_) => const ExplorerPage()),
                           ),
                         ),
+
                         _ActionCard(
                           icon: Icons.add_circle_rounded,
                           title: 'Créer une sortie',
@@ -233,8 +232,7 @@ class _HomeTabState extends State<HomeTab> with TickerProviderStateMixin {
                           ],
                           onTap: () => Navigator.push(
                             context,
-                            MaterialPageRoute(
-                                builder: (_) => const Sorties()),
+                            MaterialPageRoute(builder: (_) => const Sorties()),
                           ),
                         ),
                         _ActionCard(
