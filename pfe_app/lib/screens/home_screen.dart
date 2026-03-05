@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:pfe_app/screens/explore_page.dart';
 import 'package:pfe_app/screens/sorties.dart';
+import 'package:go_router/go_router.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
