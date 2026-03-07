@@ -1,76 +1,33 @@
 import 'package:flutter/material.dart';
+import 'dart:convert';
+import '../services/api_service.dart';
+import '../services/auth_service.dart';
 
-// ─────────────────────────────────────────────
 //  Data model
 // ─────────────────────────────────────────────
 class _Conversation {
+  final String id;
+  final bool isGroup;
   final String name;
   final String lastMessage;
   final String time;
   final int unread;
   final String initials;
   final Color avatarColor;
+  final List<_ChatMessage> messages;
 
-  const _Conversation({
+  _Conversation({
+    required this.id,
+    required this.isGroup,
     required this.name,
     required this.lastMessage,
     required this.time,
     required this.unread,
     required this.initials,
     required this.avatarColor,
+    required this.messages,
   });
 }
-
-const List<_Conversation> _conversations = [
-  _Conversation(
-    name: 'Ahmed Ben Salah',
-    lastMessage: 'Super ! À samedi alors pour la sortie 🏕️',
-    time: '09:42',
-    unread: 2,
-    initials: 'AB',
-    avatarColor: Colors.blue,
-  ),
-  _Conversation(
-    name: 'Groupe – Randonnée Zaghouan',
-    lastMessage: 'Meriem : N\'oubliez pas vos chaussures de rando !',
-    time: 'Hier',
-    unread: 5,
-    initials: 'RZ',
-    avatarColor: Colors.brown,
-  ),
-  _Conversation(
-    name: 'Meriem Khalil',
-    lastMessage: 'Tu as vu le nouveau site près de Douz ?',
-    time: 'Hier',
-    unread: 0,
-    initials: 'MK',
-    avatarColor: Colors.purple,
-  ),
-  _Conversation(
-    name: 'Ali Hammami',
-    lastMessage: 'Ok je suis partant pour la forêt 🌲',
-    time: 'Lun',
-    unread: 0,
-    initials: 'AH',
-    avatarColor: Colors.teal,
-  ),
-  _Conversation(
-    name: 'Karim Baccar',
-    lastMessage: 'La sortie est malheureusement annulée...',
-    time: 'Dim',
-    unread: 0,
-    initials: 'KB',
-    avatarColor: Colors.deepOrange,
-  ),
-  _Conversation(
-    name: 'Groupe – Plage Sidi Ali',
-    lastMessage: 'Vous: On se retrouve à 16h au parking !',
-    time: '28/02',
-    unread: 0,
-    initials: 'PS',
-    avatarColor: Colors.cyan,
-  ),
-];
 
 // ─────────────────────────────────────────────
 //  Main screen
@@ -84,6 +41,108 @@ class Messages extends StatefulWidget {
 
 class _MessagesState extends State<Messages> {
   String _search = '';
+  List<_Conversation> _conversations = [];
+  bool _isLoading = true;
+  String? _currentUserId;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadMessages();
+  }
+
+  Future<void> _loadMessages() async {
+    final user = await AuthService.getCurrentUser();
+    final userId = user['id'];
+
+    if (mounted) {
+      setState(() {
+        _currentUserId = userId;
+      });
+    }
+
+    if (userId == null) {
+      if (mounted) setState(() => _isLoading = false);
+      return;
+    }
+
+    try {
+      final response = await ApiService.get('/messages/$userId');
+      if (response.statusCode == 200) {
+        final List<dynamic> data = jsonDecode(response.body);
+        Map<String, _Conversation> convoMap = {};
+
+        for (var msg in data) {
+          final isGroup = msg['sortie_id'] != null;
+          final partnerId = isGroup
+              ? msg['sortie_id'].toString()
+              : (msg['expediteur_id'].toString() == userId
+                    ? msg['destinataire_id']?.toString()
+                    : msg['expediteur_id']?.toString());
+
+          if (partnerId == null && !isGroup) continue;
+
+          final convoId = isGroup ? 'group_$partnerId' : 'user_$partnerId';
+
+          if (!convoMap.containsKey(convoId)) {
+            final name = isGroup
+                ? (msg['sortie_titre'] ?? 'Groupe')
+                : (msg['expediteur_id'].toString() == userId
+                          ? msg['destinataire_nom']
+                          : msg['expediteur_nom']) ??
+                      'Utilisateur';
+
+            convoMap[convoId] = _Conversation(
+              id: partnerId!,
+              isGroup: isGroup,
+              name: name,
+              lastMessage: msg['contenu'] ?? '',
+              time: _formatTime(msg['created_at']),
+              unread: 0,
+              initials: name.isNotEmpty
+                  ? (name.length > 1
+                        ? name.substring(0, 2).toUpperCase()
+                        : name.toUpperCase())
+                  : '??',
+              avatarColor: isGroup ? Colors.brown : Colors.blue,
+              messages: [],
+            );
+          }
+
+          convoMap[convoId]!.messages.insert(
+            0,
+            _ChatMessage(
+              text: msg['contenu'] ?? '',
+              isMe: msg['expediteur_id'].toString() == userId,
+              time: _formatTime(msg['created_at']),
+            ),
+          );
+        }
+
+        if (mounted) {
+          setState(() {
+            _conversations = convoMap.values.toList();
+            _isLoading = false;
+          });
+        }
+      } else {
+        if (mounted) setState(() => _isLoading = false);
+      }
+    } catch (e) {
+      print("Error loading messages: $e");
+      if (mounted) setState(() => _isLoading = false);
+    }
+  }
+
+  String _formatTime(String? isoDate) {
+    if (isoDate == null) return '';
+    try {
+      final date = DateTime.parse(isoDate).toLocal();
+      return '${date.hour.toString().padLeft(2, '0')}:${date.minute.toString().padLeft(2, '0')}';
+    } catch (e) {
+      return '';
+    }
+  }
 
   List<_Conversation> get _filtered => _conversations
       .where((c) => c.name.toLowerCase().contains(_search.toLowerCase()))
@@ -96,8 +155,11 @@ class _MessagesState extends State<Messages> {
       body: Container(
         decoration: BoxDecoration(
           gradient: LinearGradient(
-             colors: Theme.of(context).brightness == Brightness.light
-                ? [const Color.fromARGB(255, 168, 215, 172), const Color.fromARGB(255, 255, 255, 255)]
+            colors: Theme.of(context).brightness == Brightness.light
+                ? [
+                    const Color.fromARGB(255, 168, 215, 172),
+                    const Color.fromARGB(255, 255, 255, 255),
+                  ]
                 : [const Color(0xFF1B5E20), const Color(0xFF121212)],
             begin: Alignment.topCenter,
             end: Alignment.bottomCenter,
@@ -161,18 +223,25 @@ class _MessagesState extends State<Messages> {
 
               // ── List ──
               Expanded(
-                child: _filtered.isEmpty
+                child: _isLoading
+                    ? const Center(child: CircularProgressIndicator())
+                    : _filtered.isEmpty
                     ? const Center(
                         child: Column(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            Icon(Icons.chat_bubble_outline,
-                                size: 60, color: Colors.white54),
+                            Icon(
+                              Icons.chat_bubble_outline,
+                              size: 60,
+                              color: Colors.white54,
+                            ),
                             SizedBox(height: 12),
                             Text(
                               'Aucune conversation trouvée',
                               style: TextStyle(
-                                  color: Colors.white70, fontSize: 16),
+                                color: Colors.white70,
+                                fontSize: 16,
+                              ),
                             ),
                           ],
                         ),
@@ -182,12 +251,18 @@ class _MessagesState extends State<Messages> {
                         itemCount: _filtered.length,
                         itemBuilder: (context, i) => _ConvoTile(
                           convo: _filtered[i],
-                          onTap: () => Navigator.push(
-                            context,
-                            MaterialPageRoute(
-                              builder: (_) => _ChatPage(convo: _filtered[i]),
-                            ),
-                          ),
+                          onTap: () =>
+                              Navigator.push(
+                                context,
+                                MaterialPageRoute(
+                                  builder: (_) => _ChatPage(
+                                    convo: _filtered[i],
+                                    currentUserId: _currentUserId ?? '',
+                                  ),
+                                ),
+                              ).then(
+                                (_) => _loadMessages(),
+                              ), // Reload messages when coming back
                         ),
                       ),
               ),
@@ -266,8 +341,9 @@ class _ConvoTile extends StatelessWidget {
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
                           fontSize: 12,
-                          color:
-                              convo.unread > 0 ? Colors.black87 : Colors.grey,
+                          color: convo.unread > 0
+                              ? Colors.black87
+                              : Colors.grey,
                           fontWeight: convo.unread > 0
                               ? FontWeight.w500
                               : FontWeight.normal,
@@ -285,8 +361,9 @@ class _ConvoTile extends StatelessWidget {
                       convo.time,
                       style: TextStyle(
                         fontSize: 11,
-                        color:
-                            convo.unread > 0 ? Colors.green[700] : Colors.grey,
+                        color: convo.unread > 0
+                            ? Colors.green[700]
+                            : Colors.grey,
                         fontWeight: convo.unread > 0
                             ? FontWeight.bold
                             : FontWeight.normal,
@@ -303,9 +380,10 @@ class _ConvoTile extends StatelessWidget {
                         child: Text(
                           '${convo.unread}',
                           style: const TextStyle(
-                              color: Colors.white,
-                              fontSize: 10,
-                              fontWeight: FontWeight.bold),
+                            color: Colors.white,
+                            fontSize: 10,
+                            fontWeight: FontWeight.bold,
+                          ),
                         ),
                       )
                     else
@@ -333,7 +411,8 @@ class _ChatMessage {
 
 class _ChatPage extends StatefulWidget {
   final _Conversation convo;
-  const _ChatPage({required this.convo});
+  final String currentUserId;
+  const _ChatPage({required this.convo, required this.currentUserId});
 
   @override
   State<_ChatPage> createState() => _ChatPageState();
@@ -342,41 +421,64 @@ class _ChatPage extends StatefulWidget {
 class _ChatPageState extends State<_ChatPage> {
   final TextEditingController _controller = TextEditingController();
   final ScrollController _scroll = ScrollController();
+  late List<_ChatMessage> _messages;
 
-  final List<_ChatMessage> _messages = [
-    _ChatMessage(text: 'Salut ! Comment ça va ?', isMe: false, time: '09:30'),
-    _ChatMessage(text: 'Très bien merci ! Et toi ?', isMe: true, time: '09:31'),
-    _ChatMessage(
-        text: 'Super ! Tu viens à la sortie ce weekend ?',
-        isMe: false,
-        time: '09:35'),
-    _ChatMessage(
-        text: 'Oui bien sûr, j\'ai hâte ! 😊', isMe: true, time: '09:36'),
-    _ChatMessage(
-        text: 'Super ! À samedi alors pour la sortie 🏕️',
-        isMe: false,
-        time: '09:42'),
-  ];
-
-  void _send() {
-    final text = _controller.text.trim();
-    if (text.isEmpty) return;
-    setState(() {
-      _messages.add(_ChatMessage(
-        text: text,
-        isMe: true,
-        time:
-            '${TimeOfDay.now().hour.toString().padLeft(2, '0')}:${TimeOfDay.now().minute.toString().padLeft(2, '0')}',
-      ));
+  @override
+  void initState() {
+    super.initState();
+    _messages = List.from(widget.convo.messages);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _scrollToBottom();
     });
-    _controller.clear();
-    Future.delayed(const Duration(milliseconds: 100), () {
+  }
+
+  void _scrollToBottom() {
+    if (_scroll.hasClients) {
       _scroll.animateTo(
         _scroll.position.maxScrollExtent,
         duration: const Duration(milliseconds: 300),
         curve: Curves.easeOut,
       );
+    }
+  }
+
+  Future<void> _send() async {
+    final text = _controller.text.trim();
+    if (text.isEmpty) return;
+
+    final currentUserId = widget.currentUserId;
+    if (currentUserId.isEmpty) return;
+
+    final newMessage = _ChatMessage(
+      text: text,
+      isMe: true,
+      time:
+          '${TimeOfDay.now().hour.toString().padLeft(2, '0')}:${TimeOfDay.now().minute.toString().padLeft(2, '0')}',
+    );
+
+    setState(() {
+      _messages.add(newMessage);
     });
+    _controller.clear();
+
+    Future.delayed(const Duration(milliseconds: 100), _scrollToBottom);
+
+    try {
+      final body = {
+        'expediteur_id': int.parse(currentUserId),
+        'destinataire_id': widget.convo.isGroup
+            ? null
+            : int.parse(widget.convo.id),
+        'sortie_id': widget.convo.isGroup ? int.parse(widget.convo.id) : null,
+        'contenu': text,
+      };
+      final response = await ApiService.post('/messages', body);
+      if (response.statusCode != 201) {
+        print('Failed to send message');
+      }
+    } catch (e) {
+      print('Error sending message: $e');
+    }
   }
 
   @override
@@ -402,18 +504,22 @@ class _ChatPageState extends State<_ChatPage> {
                 child: Row(
                   children: [
                     IconButton(
-                      icon: const Icon(Icons.arrow_back_ios_new,
-                          color: Colors.white),
+                      icon: const Icon(
+                        Icons.arrow_back_ios_new,
+                        color: Colors.white,
+                      ),
                       onPressed: () => Navigator.pop(context),
                     ),
                     CircleAvatar(
-                      backgroundColor:
-                          widget.convo.avatarColor.withOpacity(0.2),
+                      backgroundColor: widget.convo.avatarColor.withOpacity(
+                        0.2,
+                      ),
                       child: Text(
                         widget.convo.initials,
                         style: TextStyle(
-                            color: widget.convo.avatarColor,
-                            fontWeight: FontWeight.bold),
+                          color: widget.convo.avatarColor,
+                          fontWeight: FontWeight.bold,
+                        ),
                       ),
                     ),
                     const SizedBox(width: 10),
@@ -430,9 +536,13 @@ class _ChatPageState extends State<_ChatPage> {
                             ),
                             overflow: TextOverflow.ellipsis,
                           ),
-                          const Text('En ligne',
-                              style: TextStyle(
-                                  color: Colors.white70, fontSize: 11)),
+                          const Text(
+                            'En ligne',
+                            style: TextStyle(
+                              color: Colors.white70,
+                              fontSize: 11,
+                            ),
+                          ),
                         ],
                       ),
                     ),
@@ -497,7 +607,9 @@ class _ChatPageState extends State<_ChatPage> {
                             hintText: 'Écrire un message...',
                             border: InputBorder.none,
                             contentPadding: EdgeInsets.symmetric(
-                                horizontal: 16, vertical: 12),
+                              horizontal: 16,
+                              vertical: 12,
+                            ),
                           ),
                           onSubmitted: (_) => _send(),
                         ),
@@ -509,8 +621,11 @@ class _ChatPageState extends State<_ChatPage> {
                       child: CircleAvatar(
                         backgroundColor: Colors.green[700],
                         radius: 24,
-                        child: const Icon(Icons.send,
-                            color: Colors.white, size: 20),
+                        child: const Icon(
+                          Icons.send,
+                          color: Colors.white,
+                          size: 20,
+                        ),
                       ),
                     ),
                   ],
@@ -534,8 +649,9 @@ class _Bubble extends StatelessWidget {
       alignment: msg.isMe ? Alignment.centerRight : Alignment.centerLeft,
       child: Container(
         margin: const EdgeInsets.only(bottom: 8),
-        constraints:
-            BoxConstraints(maxWidth: MediaQuery.of(context).size.width * 0.72),
+        constraints: BoxConstraints(
+          maxWidth: MediaQuery.of(context).size.width * 0.72,
+        ),
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
         decoration: BoxDecoration(
           color: msg.isMe ? Colors.green[700] : Colors.white,
@@ -547,9 +663,10 @@ class _Bubble extends StatelessWidget {
           ),
           boxShadow: [
             BoxShadow(
-                color: Colors.black.withOpacity(0.06),
-                blurRadius: 6,
-                offset: const Offset(0, 2)),
+              color: Colors.black.withOpacity(0.06),
+              blurRadius: 6,
+              offset: const Offset(0, 2),
+            ),
           ],
         ),
         child: Column(
@@ -559,8 +676,9 @@ class _Bubble extends StatelessWidget {
             Text(
               msg.text,
               style: TextStyle(
-                  color: msg.isMe ? Colors.white : Colors.black87,
-                  fontSize: 14),
+                color: msg.isMe ? Colors.white : Colors.black87,
+                fontSize: 14,
+              ),
             ),
             const SizedBox(height: 3),
             Text(

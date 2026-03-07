@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:pfe_app/services/api_service.dart';
+import 'dart:convert';
 
 // ─────────────────────────────────────────────
 //  Camping Site model for admin
@@ -25,6 +27,28 @@ class AdminCampingSite {
     required this.amenities,
     required this.status,
   });
+
+  factory AdminCampingSite.fromJson(Map<String, dynamic> json) {
+    List<String> amenitiesList = [];
+    if (json['equipements'] != null) {
+      if (json['equipements'] is String) {
+        amenitiesList = List<String>.from(jsonDecode(json['equipements']));
+      } else {
+        amenitiesList = List<String>.from(json['equipements']);
+      }
+    }
+    return AdminCampingSite(
+      id: json['id'].toString(),
+      name: json['nom'],
+      location: json['localisation'],
+      description: json['description'] ?? '',
+      rating: double.tryParse(json['rating'].toString()) ?? 0.0,
+      capacity: json['capacite'] ?? 0,
+      pricePerNight: double.tryParse(json['prix_nuit'].toString()) ?? 0.0,
+      amenities: amenitiesList,
+      status: json['status'] == 'actif' ? 'Actif' : (json['status'] == 'maintenance' ? 'Maintenance' : 'Fermé'),
+    );
+  }
 }
 
 // ─────────────────────────────────────────────
@@ -41,63 +65,43 @@ class _AdminSitesState extends State<AdminSites> {
   String _searchQuery = '';
   String _filterStatus = 'Tous';
 
-  final List<AdminCampingSite> _sites = [
-    AdminCampingSite(
-      id: '1',
-      name: 'Parc National Ichkeul',
-      location: 'Bizerte, Tunisie',
-      description: 'Un site naturel classé UNESCO',
-      rating: 4.8,
-      capacity: 150,
-      pricePerNight: 25.0,
-      amenities: ['Eau potable', 'WiFi', 'Restaurant'],
-      status: 'Actif',
-    ),
-    AdminCampingSite(
-      id: '2',
-      name: 'Jebel Zaghouan',
-      location: 'Zaghouan, Tunisie',
-      description: 'Randonnée au sommet avec vue panoramique',
-      rating: 4.5,
-      capacity: 100,
-      pricePerNight: 20.0,
-      amenities: ['Eau potable', 'Toilettes', 'Parking'],
-      status: 'Actif',
-    ),
-    AdminCampingSite(
-      id: '3',
-      name: 'Plage de Sidi Ali El Mekki',
-      location: 'Ghar el Melh, Tunisie',
-      description: 'Plage sauvage avec lagon turquoise',
-      rating: 4.7,
-      capacity: 200,
-      pricePerNight: 30.0,
-      amenities: ['Douches', 'Restaurant', 'Boutique'],
-      status: 'Actif',
-    ),
-    AdminCampingSite(
-      id: '4',
-      name: 'Forêt de Ain Snoussi',
-      location: 'Jendouba, Tunisie',
-      description: 'Forêt de chênes lièges idéale en famille',
-      rating: 4.3,
-      capacity: 120,
-      pricePerNight: 18.0,
-      amenities: ['Pique-nique', 'Sentiers', 'Toilettes'],
-      status: 'Maintenance',
-    ),
-    AdminCampingSite(
-      id: '5',
-      name: 'Désert de Douz',
-      location: 'Kébili, Tunisie',
-      description: 'Expérience unique sous les étoiles du Sahara',
-      rating: 4.9,
-      capacity: 300,
-      pricePerNight: 35.0,
-      amenities: ['Eau potable', 'WiFi', 'Guides touristiques'],
-      status: 'Actif',
-    ),
-  ];
+  final List<AdminCampingSite> _sites = [];
+  bool _isLoading = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _fetchSites();
+  }
+
+  Future<void> _fetchSites() async {
+    setState(() => _isLoading = true);
+    try {
+      final response = await ApiService.get('/sites');
+      if (response.statusCode == 200) {
+        final List<dynamic> data = jsonDecode(response.body);
+        setState(() {
+          _sites.clear();
+          _sites.addAll(data.map((json) => AdminCampingSite.fromJson(json)));
+        });
+      }
+    } catch (e) {
+      print('Error fetching sites: $e');
+    } finally {
+      setState(() => _isLoading = false);
+    }
+  }
+
+  Future<void> _deleteSite(String id) async {
+    try {
+      final response = await ApiService.delete('/sites/$id');
+      if (response.statusCode == 200) {
+        _fetchSites();
+      }
+    } catch (e) {
+      print('Error deleting site: $e');
+    }
+  }
 
   List<AdminCampingSite> get _filteredSites {
     return _sites.where((site) {
@@ -201,7 +205,9 @@ class _AdminSitesState extends State<AdminSites> {
 
             // ─── Sites List ───────────────────────────────────────────
             Expanded(
-              child: _filteredSites.isEmpty
+              child: _isLoading
+                  ? const Center(child: CircularProgressIndicator())
+                  : _filteredSites.isEmpty
                   ? Center(
                       child: Column(
                         mainAxisAlignment: MainAxisAlignment.center,
@@ -565,6 +571,7 @@ class _AdminSitesState extends State<AdminSites> {
           ElevatedButton(
             onPressed: () {
               Navigator.pop(context);
+              _deleteSite(site.id);
               ScaffoldMessenger.of(context).showSnackBar(
                 const SnackBar(content: Text('Site supprimé')),
               );

@@ -1,8 +1,11 @@
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
+import 'package:pfe_app/screens/admin_dashboard.dart';
 import 'package:pfe_app/screens/forgetpass.dart';
 import 'package:pfe_app/screens/navigation.dart';
+import 'package:pfe_app/screens/navigation_admin.dart';
 import 'package:pfe_app/screens/register_screen.dart';
+import 'package:pfe_app/services/auth_service.dart';
 
 class Login extends StatefulWidget {
   const Login({super.key});
@@ -76,7 +79,7 @@ class _LoginState extends State<Login> {
                         final emailRegex = RegExp(
                             r'^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$');
                         if (!emailRegex.hasMatch(value)){
-                          return "Entrer correcte email";
+                          return "Entrez un email correct";
                         }
                         return null;
                       },
@@ -124,14 +127,14 @@ class _LoginState extends State<Login> {
                       obscureText: obscurePassword,
                       validator: (value) {
                         if (value == null || value.trim().isEmpty) {
-                          return "Password is Empty";
+                          return "Mot de passe vide";
                         }
 
                         final passwordRegex = RegExp(
                             r'^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[@$!%*?&]).{8,}$');
 
                         if (!passwordRegex.hasMatch(value)) {
-                          return "Enter a valid password";
+                          return "Entrez un mot de passe valide";
                         }
                         return null;
                       },
@@ -206,12 +209,34 @@ class _LoginState extends State<Login> {
                             fontWeight: FontWeight.bold,
                             fontFamily:'Inter',
                           ),),
-                          onPressed:(){
-                            if(_formloginkey.currentState!.validate()){
-
-                             Navigator.pushReplacement(context, MaterialPageRoute(builder: (_) => const Navigation()));
-                            }else{
-                              print("email ou password invalid");
+                          onPressed: () async {
+                            if (_formloginkey.currentState!.validate()) {
+                              final success = await AuthService.login(
+                                controllerEmail.text.trim(),
+                                controllerPassword.text,
+                              );
+                              if (success) {
+                                final user = await AuthService.getCurrentUser();
+                                if (user['role'] == 'admin') {
+                                  if (context.mounted) {
+                                    Navigator.pushReplacement(
+                                        context, MaterialPageRoute(builder: (_) => const NavigationAdmin()));
+                                  }
+                                } else {
+                                  if (context.mounted) {
+                                    Navigator.pushReplacement(
+                                        context, MaterialPageRoute(builder: (_) => const Navigation()));
+                                  }
+                                }
+                              } else {
+                                if (context.mounted) {
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                    const SnackBar(content: Text("Email ou mot de passe invalide")),
+                                  );
+                                }
+                              }
+                            } else {
+                              print("Form invalide");
                             }
                           }),
                         ),

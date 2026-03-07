@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:pfe_app/services/api_service.dart';
+import 'dart:convert';
 
 // ─────────────────────────────────────────────
 //  Outing model for admin
@@ -27,6 +29,21 @@ class AdminOuting {
     required this.status,
     required this.organizer,
   });
+
+  factory AdminOuting.fromJson(Map<String, dynamic> json) {
+    return AdminOuting(
+      id: json['id'].toString(),
+      title: json['titre'],
+      site: json['site_nom'] ?? 'Site inconnu',
+      startDate: json['date_debut'] != null ? DateTime.parse(json['date_debut']) : DateTime.now(),
+      endDate: json['date_fin'] != null ? DateTime.parse(json['date_fin']) : DateTime.now(),
+      participants: json['participants'] ?? 0,
+      maxParticipants: json['max_participants'] ?? 0,
+      price: double.tryParse(json['prix'].toString()) ?? 0.0,
+      status: json['status'] == 'confirmé' ? 'Confirmé' : (json['status'] == 'en attente' ? 'En attente' : (json['status'] == 'complet' ? 'Complet' : 'Annulé')),
+      organizer: json['organisateur_nom'] ?? 'Admin',
+    );
+  }
 }
 
 // ─────────────────────────────────────────────
@@ -43,68 +60,43 @@ class _AdminOutingsState extends State<AdminOutings> {
   String _searchQuery = '';
   String _filterStatus = 'Tous';
 
-  final List<AdminOuting> _outings = [
-    AdminOuting(
-      id: '1',
-      title: 'Weekend Plage - Sidi Ali El Mekki',
-      site: 'Plage de Sidi Ali El Mekki',
-      startDate: DateTime(2024, 3, 15),
-      endDate: DateTime(2024, 3, 17),
-      participants: 25,
-      maxParticipants: 40,
-      price: 120.0,
-      status: 'Confirmé',
-      organizer: 'Semah Dridi',
-    ),
-    AdminOuting(
-      id: '2',
-      title: 'Escapade Désert - Douz',
-      site: 'Désert de Douz',
-      startDate: DateTime(2024, 3, 22),
-      endDate: DateTime(2024, 3, 25),
-      participants: 18,
-      maxParticipants: 50,
-      price: 250.0,
-      status: 'En attente',
-      organizer: 'Ahmed Ben Ali',
-    ),
-    AdminOuting(
-      id: '3',
-      title: 'Randonnée Jebel Zaghouan',
-      site: 'Jebel Zaghouan',
-      startDate: DateTime(2024, 3, 10),
-      endDate: DateTime(2024, 3, 11),
-      participants: 32,
-      maxParticipants: 35,
-      price: 85.0,
-      status: 'Complet',
-      organizer: 'Fatima Zahra',
-    ),
-    AdminOuting(
-      id: '4',
-      title: 'Observatoire d\'Oiseaux - Ichkeul',
-      site: 'Parc National Ichkeul',
-      startDate: DateTime(2024, 3, 8),
-      endDate: DateTime(2024, 3, 9),
-      participants: 0,
-      maxParticipants: 25,
-      price: 95.0,
-      status: 'Annulé',
-      organizer: 'Mohamed Salah',
-    ),
-    AdminOuting(
-      id: '5',
-      title: 'Famille en Forêt - Ain Snoussi',
-      site: 'Forêt de Ain Snoussi',
-      startDate: DateTime(2024, 3, 30),
-      endDate: DateTime(2024, 4, 1),
-      participants: 12,
-      maxParticipants: 30,
-      price: 75.0,
-      status: 'En attente',
-      organizer: 'Leila Khan',
-    ),
-  ];
+  final List<AdminOuting> _outings = [];
+  bool _isLoading = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _fetchOutings();
+  }
+
+  Future<void> _fetchOutings() async {
+    setState(() => _isLoading = true);
+    try {
+      final response = await ApiService.get('/sorties');
+      if (response.statusCode == 200) {
+        final List<dynamic> data = jsonDecode(response.body);
+        setState(() {
+          _outings.clear();
+          _outings.addAll(data.map((json) => AdminOuting.fromJson(json)));
+        });
+      }
+    } catch (e) {
+      print('Error fetching outings: $e');
+    } finally {
+      setState(() => _isLoading = false);
+    }
+  }
+
+  Future<void> _deleteOuting(String id) async {
+    try {
+      final response = await ApiService.delete('/sorties/$id');
+      if (response.statusCode == 200) {
+        _fetchOutings();
+      }
+    } catch (e) {
+      print('Error deleting outing: $e');
+    }
+  }
 
   List<AdminOuting> get _filteredOutings {
     return _outings.where((outing) {
@@ -215,7 +207,9 @@ class _AdminOutingsState extends State<AdminOutings> {
 
             // ─── Outings List ───────────────────────────────────────
             Expanded(
-              child: _filteredOutings.isEmpty
+              child: _isLoading
+                  ? const Center(child: CircularProgressIndicator())
+                  : _filteredOutings.isEmpty
                   ? Center(
                       child: Column(
                         mainAxisAlignment: MainAxisAlignment.center,
@@ -572,6 +566,7 @@ class _AdminOutingsState extends State<AdminOutings> {
           ElevatedButton(
             onPressed: () {
               Navigator.pop(context);
+              _deleteOuting(outing.id);
               ScaffoldMessenger.of(context).showSnackBar(
                 const SnackBar(content: Text('Sortie supprimée')),
               );

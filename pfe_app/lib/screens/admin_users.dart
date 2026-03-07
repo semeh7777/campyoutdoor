@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:pfe_app/services/api_service.dart';
+import 'dart:convert';
 
 // ─────────────────────────────────────────────
 //  User model
@@ -19,6 +21,17 @@ class User {
     required this.status,
     required this.joinedDate,
   });
+
+  factory User.fromJson(Map<String, dynamic> json) {
+    return User(
+      id: json['id'].toString(),
+      name: json['nom'],
+      email: json['email'],
+      phone: json['telephone'] ?? '',
+      status: json['status'] == 'actif' ? 'Actif' : (json['status'] == 'suspendu' ? 'Suspendu' : 'Inactif'),
+      joinedDate: json['created_at'] != null ? DateTime.parse(json['created_at']) : DateTime.now(),
+    );
+  }
 }
 
 // ─────────────────────────────────────────────
@@ -35,48 +48,43 @@ class _AdminUsersState extends State<AdminUsers> {
   String _searchQuery = '';
   String _filterStatus = 'Tous';
 
-  final List<User> _users = [
-    User(
-      id: '1',
-      name: 'Semah Dridi',
-      email: 'dridisemeh9@gmail.com',
-      phone: '+216 95 123 456',
-      status: 'Actif',
-      joinedDate: DateTime(2024, 1, 15),
-    ),
-    User(
-      id: '2',
-      name: 'Ahmed Ben Ali',
-      email: 'ahmed.ali@email.com',
-      phone: '+216 92 456 789',
-      status: 'Actif',
-      joinedDate: DateTime(2024, 2, 20),
-    ),
-    User(
-      id: '3',
-      name: 'Fatima Zahra',
-      email: 'fatima.zahra@email.com',
-      phone: '+216 98 789 012',
-      status: 'Inactif',
-      joinedDate: DateTime(2023, 12, 10),
-    ),
-    User(
-      id: '4',
-      name: 'Mohamed Salah',
-      email: 'Mohamed.salah@email.com',
-      phone: '+216 94 321 654',
-      status: 'Actif',
-      joinedDate: DateTime(2024, 1, 5),
-    ),
-    User(
-      id: '5',
-      name: 'Leila Khan',
-      email: 'leila.khan@email.com',
-      phone: '+216 96 654 321',
-      status: 'Suspendu',
-      joinedDate: DateTime(2023, 11, 22),
-    ),
-  ];
+  final List<User> _users = [];
+  bool _isLoading = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _fetchUsers();
+  }
+
+  Future<void> _fetchUsers() async {
+    setState(() => _isLoading = true);
+    try {
+      final response = await ApiService.get('/users');
+      if (response.statusCode == 200) {
+        final List<dynamic> data = jsonDecode(response.body);
+        setState(() {
+          _users.clear();
+          _users.addAll(data.map((json) => User.fromJson(json)));
+        });
+      }
+    } catch (e) {
+      print('Error fetching users: $e');
+    } finally {
+      setState(() => _isLoading = false);
+    }
+  }
+
+  Future<void> _deleteUser(String id) async {
+    try {
+      final response = await ApiService.delete('/users/$id');
+      if (response.statusCode == 200) {
+        _fetchUsers();
+      }
+    } catch (e) {
+      print('Error deleting user: $e');
+    }
+  }
 
   List<User> get _filteredUsers {
     return _users.where((user) {
@@ -182,7 +190,9 @@ class _AdminUsersState extends State<AdminUsers> {
 
             // ─── Users List ───────────────────────────────────────────
             Expanded(
-              child: _filteredUsers.isEmpty
+              child: _isLoading
+                  ? const Center(child: CircularProgressIndicator())
+                  : _filteredUsers.isEmpty
                   ? Center(
                       child: Column(
                         mainAxisAlignment: MainAxisAlignment.center,
@@ -477,6 +487,7 @@ class _AdminUsersState extends State<AdminUsers> {
           ElevatedButton(
             onPressed: () {
               Navigator.pop(context);
+              _deleteUser(user.id);
               ScaffoldMessenger.of(context).showSnackBar(
                 const SnackBar(content: Text('Utilisateur supprimé')),
               );

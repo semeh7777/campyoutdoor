@@ -3,6 +3,8 @@ import 'package:pfe_app/screens/admin_outings.dart';
 import 'package:pfe_app/screens/admin_sites.dart';
 import 'package:pfe_app/screens/admin_users.dart';
 import 'package:pfe_app/screens/admin_reports.dart';
+import 'package:pfe_app/services/api_service.dart';
+import 'dart:convert';
 class AdminDashboard extends StatefulWidget {
   const AdminDashboard({super.key});
 
@@ -47,6 +49,18 @@ class _AdminDashboardState extends State<AdminDashboard>
     _headerController.dispose();
     _cardsController.dispose();
     super.dispose();
+  }
+
+  Future<Map<String, dynamic>> _fetchStats() async {
+    try {
+      final response = await ApiService.get('/reports/stats');
+      if (response.statusCode == 200) {
+        return jsonDecode(response.body);
+      }
+    } catch (e) {
+      print('Error fetching stats: $e');
+    }
+    return {'users': 0, 'sites': 0, 'sorties': 0, 'messages': 0};
   }
 
   @override
@@ -151,42 +165,48 @@ class _AdminDashboardState extends State<AdminDashboard>
                                   ),
                         ),
                         const SizedBox(height: 16),
-                        GridView.count(
-                          crossAxisCount: 2,
-                          crossAxisSpacing: 12,
-                          mainAxisSpacing: 12,
-                          shrinkWrap: true,
-                          physics: const NeverScrollableScrollPhysics(),
-                          children: [
-                            _buildStatCard(
-                              context,
-                              'Utilisateurs',
-                              '245',
-                              Icons.people,
-                              const Color(0xFF1976D2),
-                            ),
-                            _buildStatCard(
-                              context,
-                              'Sites',
-                              '18',
-                              Icons.location_on,
-                              const Color(0xFF388E3C),
-                            ),
-                            _buildStatCard(
-                              context,
-                              'Sorties',
-                              '52',
-                              Icons.calendar_today,
-                              const Color(0xFFF57C00),
-                            ),
-                            _buildStatCard(
-                              context,
-                              'Messages',
-                              '1.2k',
-                              Icons.message,
-                              const Color(0xFFC2185B),
-                            ),
-                          ],
+                        FutureBuilder<Map<String, dynamic>>(
+                          future: _fetchStats(),
+                          builder: (context, snapshot) {
+                            final stats = snapshot.data ?? {'users': '-', 'sites': '-', 'sorties': '-', 'messages': '-'};
+                            return GridView.count(
+                              crossAxisCount: 2,
+                              crossAxisSpacing: 12,
+                              mainAxisSpacing: 12,
+                              shrinkWrap: true,
+                              physics: const NeverScrollableScrollPhysics(),
+                              children: [
+                                _buildStatCard(
+                                  context,
+                                  'Utilisateurs',
+                                  '${stats['users']}',
+                                  Icons.people,
+                                  const Color(0xFF1976D2),
+                                ),
+                                _buildStatCard(
+                                  context,
+                                  'Sites',
+                                  '${stats['sites']}',
+                                  Icons.location_on,
+                                  const Color(0xFF388E3C),
+                                ),
+                                _buildStatCard(
+                                  context,
+                                  'Sorties',
+                                  '${stats['sorties']}',
+                                  Icons.calendar_today,
+                                  const Color(0xFFF57C00),
+                                ),
+                                _buildStatCard(
+                                  context,
+                                  'Messages',
+                                  '${stats['messages']}',
+                                  Icons.message,
+                                  const Color(0xFFC2185B),
+                                ),
+                              ],
+                            );
+                          }
                         ),
                       ],
                     ),

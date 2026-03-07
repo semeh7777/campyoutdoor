@@ -1,5 +1,6 @@
-import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/cupertino.dart';
+import 'package:pfe_app/services/auth_service.dart';
 
 class ForgetPassword extends StatefulWidget {
   const ForgetPassword({super.key});
@@ -19,26 +20,35 @@ class _ForgetPasswordState extends State<ForgetPassword> {
     controllerEmail.dispose();
     super.dispose();
   }
-
   Future<void> _resetPassword() async {
     if (_formKey.currentState!.validate()) {
       setState(() {
         _isLoading = true;
       });
 
-      await Future.delayed(const Duration(seconds: 2));
-
+      final success = await AuthService.forgotPassword(controllerEmail.text.trim());
+      
       setState(() {
         _isLoading = false;
       });
 
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Lien de réinitialisation envoyé'),
-        ),
-      );
-
-      Navigator.pop(context);
+      if (success) {
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Lien de réinitialisation envoyé'),
+          ),
+        );
+        Navigator.pop(context);
+      } else {
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Erreur lors de l\'envoi de l\'email'),
+            backgroundColor: Colors.red,
+          ),
+        );
+      }
     }
   }
 
