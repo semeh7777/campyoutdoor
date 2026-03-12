@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:pfe_app/screens/explore_page.dart';
+import 'package:pfe_app/services/api_service.dart';
+import 'dart:convert';
 
 // ─────────────────────────────────────────────
 //  Data model
@@ -32,94 +34,52 @@ class Sortie {
     required this.icon,
     required this.color,
   });
+
+  factory Sortie.fromJson(Map<String, dynamic> json) {
+    SortieStatus status;
+    switch (json['status']) {
+      case 'upcoming': status = SortieStatus.upcoming; break;
+      case 'ongoing': status = SortieStatus.ongoing; break;
+      case 'finished': status = SortieStatus.finished; break;
+      case 'cancelled': status = SortieStatus.cancelled; break;
+      default: status = SortieStatus.upcoming;
+    }
+
+    // Map some UI elements based on title keywords
+    IconData icon = Icons.terrain;
+    Color color = Colors.brown;
+    final title = json['titre'].toString().toLowerCase();
+    if (title.contains('plage') || title.contains('mer')) {
+      icon = Icons.beach_access;
+      color = Colors.blue;
+    } else if (title.contains('désert') || title.contains('sahara')) {
+      icon = Icons.wb_sunny;
+      color = Colors.orange;
+    } else if (title.contains('forêt') || title.contains('bois')) {
+      icon = Icons.forest;
+      color = Colors.green;
+    } else if (title.contains('randonnée') || title.contains('parc')) {
+      icon = Icons.park;
+      color = Colors.teal;
+    }
+
+    return Sortie(
+      title: json['titre'],
+      organizer: json['organisateur_nom'] ?? 'Inconnu',
+      location: json['localisation'],
+      date: json['date_sortie'].toString().split('T')[0], // Extract YYYY-MM-DD
+      time: json['heure'].toString().substring(0, 5), // Extract HH:mm
+      participants: json['participants'],
+      maxParticipants: json['max_participants'],
+      status: status,
+      description: json['description'] ?? '',
+      icon: icon,
+      color: color,
+    );
+  }
 }
 
-const List<Sortie> _allSorties = [
-  Sortie(
-    title: 'Randonnée Jebel Zaghouan',
-    organizer: 'Semah Dridi',
-    location: 'Zaghouan',
-    date: '15 Mars 2026',
-    time: '08h00',
-    participants: 8,
-    maxParticipants: 15,
-    status: SortieStatus.upcoming,
-    description:
-        'Une sortie en montagne pour tous niveaux. Prévoir de bonnes chaussures, de l\'eau et un pique-nique. Nous partirons à l\'aube pour profiter du lever du soleil au sommet.',
-    icon: Icons.terrain,
-    color: Colors.brown,
-  ),
-  Sortie(
-    title: 'Campement Plage Sidi Ali',
-    organizer: 'Ahmed Ben Salah',
-    location: 'Ghar el Melh',
-    date: '22 Mars 2026',
-    time: '16h00',
-    participants: 12,
-    maxParticipants: 20,
-    status: SortieStatus.upcoming,
-    description:
-        'Campement de deux jours en bord de mer sur cette plage sauvage exceptionnelle. Baignade, barbecue et nuit sous les étoiles au programme.',
-    icon: Icons.beach_access,
-    color: Colors.blue,
-  ),
-  Sortie(
-    title: 'Nuit Sahara Douz',
-    organizer: 'Meriem Khalil',
-    location: 'Douz, Kébili',
-    date: '05 Avril 2026',
-    time: '14h00',
-    participants: 5,
-    maxParticipants: 10,
-    status: SortieStatus.upcoming,
-    description:
-        'Expérience inoubliable dans le désert du Sahara. Balade en chameau, dîner traditionnel sous une tente bédouine et observation des étoiles.',
-    icon: Icons.wb_sunny,
-    color: Colors.orange,
-  ),
-  Sortie(
-    title: 'Forêt Ain Snoussi',
-    organizer: 'Ali Hammami',
-    location: 'Jendouba',
-    date: '01 Mars 2026',
-    time: '09h00',
-    participants: 18,
-    maxParticipants: 18,
-    status: SortieStatus.ongoing,
-    description:
-        'Exploration de la forêt de chênes lièges, observation de la faune locale et pique-nique dans la nature.',
-    icon: Icons.forest,
-    color: Colors.green,
-  ),
-  Sortie(
-    title: 'Randonnée Ichkeul',
-    organizer: 'Semah Dridi',
-    location: 'Bizerte',
-    date: '12 Février 2026',
-    time: '07h30',
-    participants: 10,
-    maxParticipants: 10,
-    status: SortieStatus.finished,
-    description:
-        'Visite du parc national d\'Ichkeul, observation des oiseaux migrateurs et tour du lac en kayak.',
-    icon: Icons.park,
-    color: Colors.teal,
-  ),
-  Sortie(
-    title: 'Gorges de Selja',
-    organizer: 'Karim Baccar',
-    location: 'Gafsa',
-    date: '20 Janvier 2026',
-    time: '10h00',
-    participants: 6,
-    maxParticipants: 12,
-    status: SortieStatus.cancelled,
-    description:
-        'Exploration des gorges spectaculaires et voyage sur le train historique. Annulée en raison des conditions météorologiques.',
-    icon: Icons.landscape,
-    color: Colors.deepOrange,
-  ),
-];
+List<Sortie> _allSorties = []; // Now a mutable list for future sync if needed, though we use FutureBuilder
 
 // ─────────────────────────────────────────────
 //  Main screen
@@ -149,8 +109,22 @@ class _SortiesState extends State<Sorties> with SingleTickerProviderStateMixin {
     super.dispose();
   }
 
-  List<Sortie> _filtered(int tabIndex) {
-    final bySearch = _allSorties.where((s) {
+  Future<List<Sortie>> _fetchSorties() async {
+    try {
+      final response = await ApiService.get('/sorties');
+      if (response.statusCode == 200) {
+        final List<dynamic> data = jsonDecode(response.body);
+        return data.map((json) => Sortie.fromJson(json)).toList();
+      }
+      return [];
+    } catch (e) {
+      print('Error fetching sorties: $e');
+      return [];
+    }
+  }
+
+  List<Sortie> _filtered(List<Sortie> sorties, int tabIndex) {
+    final bySearch = sorties.where((s) {
       return s.title.toLowerCase().contains(_search.toLowerCase()) ||
           s.location.toLowerCase().contains(_search.toLowerCase());
     }).toList();
@@ -217,11 +191,7 @@ class _SortiesState extends State<Sorties> with SingleTickerProviderStateMixin {
                         shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(12)),
                       ),
-                      onPressed: () => Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                            builder: (_) => const CreateOutingPage()),
-                      ),
+                      onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (context) => const CreateOutingPage())) ,
                     ),
                   ],
                 ),
@@ -290,40 +260,52 @@ class _SortiesState extends State<Sorties> with SingleTickerProviderStateMixin {
 
               // ── List ──
               Expanded(
-                child: TabBarView(
-                  controller: _tabController,
-                  children: List.generate(
-                    _tabs.length,
-                    (i) => AnimatedBuilder(
-                      animation: _tabController,
-                      builder: (context, _) {
-                        final items = _filtered(i);
-                        if (items.isEmpty) {
-                          return const Center(
-                            child: Column(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Icon(Icons.event_busy,
-                                    size: 60, color: Colors.white54),
-                                SizedBox(height: 12),
-                                Text(
-                                  'Aucune sortie trouvée',
-                                  style: TextStyle(
-                                      color: Colors.white70, fontSize: 16),
+                child: FutureBuilder<List<Sortie>>(
+                  future: _fetchSorties(),
+                  builder: (context, snapshot) {
+                    if (snapshot.connectionState == ConnectionState.waiting) {
+                      return const Center(child: CircularProgressIndicator(color: Colors.white));
+                    }
+                    if (snapshot.hasError || !snapshot.hasData) {
+                      return const Center(child: Text('Erreur de chargement', style: TextStyle(color: Colors.white)));
+                    }
+                    final allFetched = snapshot.data!;
+                    return TabBarView(
+                      controller: _tabController,
+                      children: List.generate(
+                        _tabs.length,
+                        (i) => AnimatedBuilder(
+                          animation: _tabController,
+                          builder: (context, _) {
+                            final items = _filtered(allFetched, i);
+                            if (items.isEmpty) {
+                              return const Center(
+                                child: Column(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Icon(Icons.event_busy,
+                                        size: 60, color: Colors.white54),
+                                    SizedBox(height: 12),
+                                    Text(
+                                      'Aucune sortie trouvée',
+                                      style: TextStyle(
+                                          color: Colors.white70, fontSize: 16),
+                                    ),
+                                  ],
                                 ),
-                              ],
-                            ),
-                          );
-                        }
-                        return ListView.builder(
-                          padding: const EdgeInsets.fromLTRB(16, 0, 16, 100),
-                          itemCount: items.length,
-                          itemBuilder: (context, index) =>
-                              _SortieCard(sortie: items[index]),
-                        );
-                      },
-                    ),
-                  ),
+                              );
+                            }
+                            return ListView.builder(
+                              padding: const EdgeInsets.fromLTRB(16, 0, 16, 100),
+                              itemCount: items.length,
+                              itemBuilder: (context, index) =>
+                                  _SortieCard(sortie: items[index]),
+                            );
+                          },
+                        ),
+                      ),
+                    );
+                  }
                 ),
               ),
             ],

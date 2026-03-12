@@ -1,4 +1,7 @@
 import 'package:flutter/material.dart';
+import 'dart:convert';
+import 'package:pfe_app/services/api_service.dart';
+import 'package:pfe_app/screens/sites.dart';
 
 // ═══════════════════════════════════════════════════════════════
 //  EXPLORER PAGE  (carte interactive des sites de camping)
@@ -12,79 +15,63 @@ class ExplorerPage extends StatefulWidget {
 
 class _ExplorerPageState extends State<ExplorerPage> {
   int _selectedSite = -1;
+  List<CampingSite> _allSites = [];
+  bool _isLoading = true;
+  String? _error;
 
-  static const List<Map<String, dynamic>> _sites = [
-    {
-      'name': 'Parc National Ichkeul',
-      'location': 'Bizerte',
-      'rating': 4.8,
-      'distance': '2.4 km',
-      'type': 'Nature',
-      'icon': Icons.park,
-      'color': Colors.green,
-      'tags': ['Lac', 'Oiseaux', 'UNESCO'],
-      'description':
-          'Site naturel classé UNESCO, idéal pour observer les oiseaux migrateurs.',
-      'x': 0.25,
-      'y': 0.18,
-    },
-    {
-      'name': 'Jebel Zaghouan',
-      'location': 'Zaghouan',
-      'rating': 4.5,
-      'distance': '45 km',
-      'type': 'Montagne',
-      'icon': Icons.terrain,
-      'color': Colors.brown,
-      'tags': ['Randonnée', 'Vue', 'Trekking'],
-      'description':
-          'Sommet panoramique parfait pour le trekking et l\'escalade.',
-      'x': 0.55,
-      'y': 0.42,
-    },
-    {
-      'name': 'Plage Sidi Ali El Mekki',
-      'location': 'Ghar el Melh',
-      'rating': 4.7,
-      'distance': '18 km',
-      'type': 'Plage',
-      'icon': Icons.beach_access,
-      'color': Colors.blue,
-      'tags': ['Mer', 'Sauvage', 'Lagon'],
-      'description':
-          'Plage sauvage avec lagon turquoise, parfaite pour le camping en bord de mer.',
-      'x': 0.38,
-      'y': 0.28,
-    },
-    {
-      'name': 'Désert de Douz',
-      'location': 'Kébili',
-      'rating': 4.9,
-      'distance': '120 km',
-      'type': 'Désert',
-      'icon': Icons.wb_sunny,
-      'color': Colors.orange,
-      'tags': ['Sahara', 'Étoiles', 'Chameau'],
-      'description':
-          'Expérience unique sous les étoiles du Sahara avec balades en chameau.',
-      'x': 0.62,
-      'y': 0.72,
-    },
-    {
-      'name': 'Forêt Ain Snoussi',
-      'location': 'Jendouba',
-      'rating': 4.3,
-      'distance': '80 km',
-      'type': 'Forêt',
-      'icon': Icons.forest,
-      'color': Colors.teal,
-      'tags': ['Famille', 'Sentiers', 'Faune'],
-      'description':
-          'Forêt de chênes lièges avec sentiers balisés et faune locale riche.',
-      'x': 0.15,
-      'y': 0.35,
-    },
-  ];
+  // Local static mapping for map coordinates (since DB doesn't have them)
+  static const Map<String, Map<String, double>> _siteCoordinates = {
+    'Parc National Ichkeul': {'x': 0.25, 'y': 0.18},
+    'Jebel Zaghouan': {'x': 0.55, 'y': 0.42},
+    'Plage de Sidi Ali El Mekki': {'x': 0.38, 'y': 0.28},
+    'Désert de Douz': {'x': 0.62, 'y': 0.72},
+    'Forêt de Ain Snoussi': {'x': 0.15, 'y': 0.35},
+    'Gorges de Selja': {'x': 0.30, 'y': 0.65},
+  };
+
+  @override
+  void initState() {
+    super.initState();
+    _fetchSites();
+  }
+
+  Future<void> _fetchSites() async {
+    setState(() {
+      _isLoading = true;
+      _error = null;
+    });
+
+    try {
+      final response = await ApiService.get('/sites');
+      if (response.statusCode == 200) {
+        final List<dynamic> data = jsonDecode(response.body);
+        setState(() {
+          _allSites = data.map((json) => CampingSite.fromJson(json)).toList();
+          _isLoading = false;
+        });
+      } else {
+        setState(() {
+          _error = 'Failed to load sites: ${response.statusCode}';
+          _isLoading = false;
+        });
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          _error = 'Error connecting to server: $e';
+          _isLoading = false;
+        });
+      }
+    }
+  }
+
+  double _getCoord(String siteName, String axis) {
+    if (_siteCoordinates.containsKey(siteName)) {
+      return _siteCoordinates[siteName]![axis]!;
+    }
+    // Random fallback or center if not mapped
+    return 0.5;
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -109,8 +96,10 @@ class _ExplorerPageState extends State<ExplorerPage> {
                 child: Row(
                   children: [
                     IconButton(
-                      icon: const Icon(Icons.arrow_back_ios_new,
-                          color: Colors.white),
+                      icon: const Icon(
+                        Icons.arrow_back_ios_new,
+                        color: Colors.white,
+                      ),
                       onPressed: () => Navigator.pop(context),
                     ),
                     const Expanded(
@@ -149,45 +138,61 @@ class _ExplorerPageState extends State<ExplorerPage> {
                           ),
                         ),
                         // Pins (using Align for fractional positioning)
-                        ..._sites.asMap().entries.map((entry) {
-                          final i = entry.key;
-                          final site = entry.value;
-                          final selected = _selectedSite == i;
-                          return Align(
-                            alignment: Alignment(
-                              (site['x'] as double) * 2 - 1,
-                              (site['y'] as double) * 2 - 1,
+                        // Pins (using Align for fractional positioning)
+                        if (_isLoading)
+                          const Center(
+                            child: CircularProgressIndicator(
+                              color: Colors.green,
                             ),
-                            child: GestureDetector(
-                              onTap: () => setState(
-                                  () => _selectedSite = selected ? -1 : i),
-                              child: AnimatedContainer(
-                                duration: const Duration(milliseconds: 200),
-                                padding: const EdgeInsets.all(8),
-                                decoration: BoxDecoration(
-                                  color: selected
-                                      ? (site['color'] as Color)
-                                      : Colors.white,
-                                  borderRadius: BorderRadius.circular(12),
-                                  boxShadow: [
-                                    BoxShadow(
-                                      color: Colors.black.withOpacity(0.2),
-                                      blurRadius: 8,
-                                      offset: const Offset(0, 3),
-                                    ),
-                                  ],
+                          )
+                        else if (_error != null)
+                          Center(
+                            child: Text(
+                              _error!,
+                              style: const TextStyle(color: Colors.black54),
+                            ),
+                          )
+                        else
+                          ..._allSites.asMap().entries.map((entry) {
+                            final i = entry.key;
+                            final site = entry.value;
+                            final selected = _selectedSite == i;
+                            return Align(
+                              alignment: Alignment(
+                                _getCoord(site.name, 'x') * 2 - 1,
+                                _getCoord(site.name, 'y') * 2 - 1,
+                              ),
+                              child: GestureDetector(
+                                onTap: () => setState(
+                                  () => _selectedSite = selected ? -1 : i,
                                 ),
-                                child: Icon(
-                                  site['icon'] as IconData,
-                                  color: selected
-                                      ? Colors.white
-                                      : (site['color'] as Color),
-                                  size: selected ? 26 : 20,
+                                child: AnimatedContainer(
+                                  duration: const Duration(milliseconds: 200),
+                                  padding: const EdgeInsets.all(8),
+                                  decoration: BoxDecoration(
+                                    color: selected
+                                        ? site.iconColor
+                                        : Colors.white,
+                                    borderRadius: BorderRadius.circular(12),
+                                    boxShadow: [
+                                      BoxShadow(
+                                        color: Colors.black.withOpacity(0.2),
+                                        blurRadius: 8,
+                                        offset: const Offset(0, 3),
+                                      ),
+                                    ],
+                                  ),
+                                  child: Icon(
+                                    site.icon,
+                                    color: selected
+                                        ? Colors.white
+                                        : site.iconColor,
+                                    size: selected ? 26 : 20,
+                                  ),
                                 ),
                               ),
-                            ),
-                          );
-                        }),
+                            );
+                          }),
 
                         // Map title overlay
                         Positioned(
@@ -195,7 +200,9 @@ class _ExplorerPageState extends State<ExplorerPage> {
                           left: 12,
                           child: Container(
                             padding: const EdgeInsets.symmetric(
-                                horizontal: 10, vertical: 5),
+                              horizontal: 10,
+                              vertical: 5,
+                            ),
                             decoration: BoxDecoration(
                               color: Colors.white.withOpacity(0.85),
                               borderRadius: BorderRadius.circular(10),
@@ -203,9 +210,10 @@ class _ExplorerPageState extends State<ExplorerPage> {
                             child: Text(
                               '🗺️  Tunisie',
                               style: TextStyle(
-                                  color: Colors.green[800],
-                                  fontWeight: FontWeight.bold,
-                                  fontSize: 13),
+                                color: Colors.green[800],
+                                fontWeight: FontWeight.bold,
+                                fontSize: 13,
+                              ),
                             ),
                           ),
                         ),
@@ -219,12 +227,16 @@ class _ExplorerPageState extends State<ExplorerPage> {
                               borderRadius: BorderRadius.circular(8),
                               boxShadow: [
                                 BoxShadow(
-                                    color: Colors.black.withOpacity(0.1),
-                                    blurRadius: 4)
+                                  color: Colors.black.withOpacity(0.1),
+                                  blurRadius: 4,
+                                ),
                               ],
                             ),
-                            child: Icon(Icons.my_location,
-                                color: Colors.green[700], size: 18),
+                            child: Icon(
+                              Icons.my_location,
+                              color: Colors.green[700],
+                              size: 18,
+                            ),
                           ),
                         ),
                       ],
@@ -238,8 +250,14 @@ class _ExplorerPageState extends State<ExplorerPage> {
               // Selected site card OR site list
               Expanded(
                 flex: 4,
-                child: _selectedSite >= 0
-                    ? _buildSelectedCard(context, _sites[_selectedSite])
+                child: _isLoading
+                    ? const Center(
+                        child: CircularProgressIndicator(color: Colors.green),
+                      )
+                    : _allSites.isEmpty
+                    ? const Center(child: Text("Aucun site trouvé"))
+                    : _selectedSite >= 0
+                    ? _buildSelectedCard(context, _allSites[_selectedSite])
                     : _buildSiteList(),
               ),
             ],
@@ -249,19 +267,17 @@ class _ExplorerPageState extends State<ExplorerPage> {
     );
   }
 
-  Widget _buildSelectedCard(BuildContext context, Map<String, dynamic> site) {
+  Widget _buildSelectedCard(BuildContext context, CampingSite site) {
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
       child: Container(
         decoration: BoxDecoration(
           color: Colors.white,
           borderRadius: BorderRadius.circular(20),
-          border: Border(
-            top: BorderSide(color: site['color'] as Color, width: 4),
-          ),
+          border: Border(top: BorderSide(color: site.iconColor, width: 4)),
           boxShadow: [
             BoxShadow(
-              color: (site['color'] as Color).withOpacity(0.22),
+              color: site.iconColor.withOpacity(0.22),
               blurRadius: 20,
               offset: const Offset(0, 6),
             ),
@@ -276,61 +292,96 @@ class _ExplorerPageState extends State<ExplorerPage> {
                 Container(
                   padding: const EdgeInsets.all(10),
                   decoration: BoxDecoration(
-                    color: (site['color'] as Color).withOpacity(0.12),
+                    color: site.iconColor.withOpacity(0.12),
                     borderRadius: BorderRadius.circular(12),
                   ),
-                  child: Icon(site['icon'] as IconData,
-                      color: site['color'] as Color, size: 24),
+                  child: Icon(site.icon, color: site.iconColor, size: 24),
                 ),
                 const SizedBox(width: 12),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(site['name'] as String,
-                          style: const TextStyle(
-                              fontSize: 16, fontWeight: FontWeight.bold)),
-                      Row(children: [
-                        const Icon(Icons.place, size: 12, color: Colors.grey),
-                        Text(site['location'] as String,
+                      Text(
+                        site.name,
+                        style: const TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                      Row(
+                        children: [
+                          const Icon(Icons.place, size: 12, color: Colors.grey),
+                          Text(
+                            site.location,
                             style: const TextStyle(
-                                color: Colors.grey, fontSize: 12)),
-                        const SizedBox(width: 8),
-                        const Icon(Icons.near_me, size: 12, color: Colors.grey),
-                        Text(site['distance'] as String,
+                              color: Colors.grey,
+                              fontSize: 12,
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          const Icon(
+                            Icons.people,
+                            size: 12,
+                            color: Colors.grey,
+                          ),
+                          Text(
+                            'Capacité: ${site.capacity}',
                             style: const TextStyle(
-                                color: Colors.grey, fontSize: 12)),
-                      ]),
+                              color: Colors.grey,
+                              fontSize: 12,
+                            ),
+                          ),
+                        ],
+                      ),
                     ],
                   ),
                 ),
                 Column(
                   children: [
                     const Icon(Icons.star, color: Colors.amber, size: 16),
-                    Text('${site['rating']}',
-                        style: const TextStyle(
-                            fontWeight: FontWeight.bold, fontSize: 13)),
+                    Text(
+                      '${site.rating}',
+                      style: const TextStyle(
+                        fontWeight: FontWeight.bold,
+                        fontSize: 13,
+                      ),
+                    ),
                   ],
                 ),
               ],
             ),
             const SizedBox(height: 10),
-            Text(site['description'] as String,
-                style: const TextStyle(
-                    color: Colors.black87, fontSize: 13, height: 1.4)),
+            Text(
+              site.description.isNotEmpty
+                  ? site.description
+                  : 'Aucune description disponible pour ce site.',
+              style: const TextStyle(
+                color: Colors.black87,
+                fontSize: 13,
+                height: 1.4,
+              ),
+            ),
             const SizedBox(height: 10),
             Wrap(
               spacing: 6,
-              children: (site['tags'] as List<String>)
-                  .map((t) => Chip(
-                        label: Text(t,
-                            style: TextStyle(
-                                color: Colors.green[700], fontSize: 11)),
-                        backgroundColor: Colors.green[50],
-                        side: BorderSide(color: Colors.green[200]!),
-                        materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                        padding: EdgeInsets.zero,
-                      ))
+              children: site.tags
+                  .take(3)
+                  .map(
+                    (t) => Chip(
+                      label: Text(
+                        t,
+                        style: TextStyle(
+                          color: Colors.green[700],
+                          fontSize: 11,
+                        ),
+                      ),
+                      backgroundColor: Colors.green[50],
+                      side: BorderSide(color: Colors.green[200]!),
+                      materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      padding: EdgeInsets.zero,
+                    ),
+                  )
                   .toList(),
             ),
             const Spacer(),
@@ -339,13 +390,16 @@ class _ExplorerPageState extends State<ExplorerPage> {
               height: 44,
               child: ElevatedButton.icon(
                 icon: const Icon(Icons.calendar_today, size: 16),
-                label: const Text('Planifier une sortie ici',
-                    style: TextStyle(fontWeight: FontWeight.bold)),
+                label: const Text(
+                  'Planifier une sortie ici',
+                  style: TextStyle(fontWeight: FontWeight.bold),
+                ),
                 style: ElevatedButton.styleFrom(
                   backgroundColor: Colors.green[700],
                   foregroundColor: Colors.white,
                   shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12)),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
                 ),
                 onPressed: () => Navigator.push(
                   context,
@@ -365,20 +419,23 @@ class _ExplorerPageState extends State<ExplorerPage> {
       children: [
         const Padding(
           padding: EdgeInsets.symmetric(horizontal: 20),
-          child: Text('Sites à proximité',
-              style: TextStyle(
-                  color: Colors.white,
-                  fontWeight: FontWeight.bold,
-                  fontSize: 16)),
+          child: Text(
+            'Sites à proximité',
+            style: TextStyle(
+              color: Colors.white,
+              fontWeight: FontWeight.bold,
+              fontSize: 16,
+            ),
+          ),
         ),
         const SizedBox(height: 8),
         Expanded(
           child: ListView.builder(
             scrollDirection: Axis.horizontal,
             padding: const EdgeInsets.symmetric(horizontal: 16),
-            itemCount: _sites.length,
+            itemCount: _allSites.length,
             itemBuilder: (context, i) {
-              final site = _sites[i];
+              final site = _allSites[i];
               return GestureDetector(
                 onTap: () => setState(() => _selectedSite = i),
                 child: Container(
@@ -389,11 +446,11 @@ class _ExplorerPageState extends State<ExplorerPage> {
                     color: Colors.white,
                     borderRadius: BorderRadius.circular(16),
                     border: Border(
-                      top: BorderSide(color: site['color'] as Color, width: 3),
+                      top: BorderSide(color: site.iconColor, width: 3),
                     ),
                     boxShadow: [
                       BoxShadow(
-                        color: (site['color'] as Color).withOpacity(0.20),
+                        color: site.iconColor.withOpacity(0.20),
                         blurRadius: 14,
                         offset: const Offset(0, 4),
                       ),
@@ -406,30 +463,43 @@ class _ExplorerPageState extends State<ExplorerPage> {
                       Container(
                         padding: const EdgeInsets.all(8),
                         decoration: BoxDecoration(
-                          color: (site['color'] as Color).withOpacity(0.12),
+                          color: site.iconColor.withOpacity(0.12),
                           borderRadius: BorderRadius.circular(10),
                         ),
-                        child: Icon(site['icon'] as IconData,
-                            color: site['color'] as Color, size: 22),
+                        child: Icon(site.icon, color: site.iconColor, size: 22),
                       ),
                       const SizedBox(height: 8),
-                      Text(site['name'] as String,
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                              fontSize: 13, fontWeight: FontWeight.bold)),
+                      Text(
+                        site.name,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
                       const SizedBox(height: 4),
-                      Row(children: [
-                        const Icon(Icons.star, color: Colors.amber, size: 12),
-                        const SizedBox(width: 2),
-                        Text('${site['rating']}',
+                      Row(
+                        children: [
+                          const Icon(Icons.star, color: Colors.amber, size: 12),
+                          const SizedBox(width: 2),
+                          Text(
+                            '${site.rating}',
                             style: const TextStyle(
-                                fontSize: 11, color: Colors.grey)),
-                        const SizedBox(width: 6),
-                        Text(site['distance'] as String,
+                              fontSize: 11,
+                              color: Colors.grey,
+                            ),
+                          ),
+                          const SizedBox(width: 6),
+                          Text(
+                            '${site.pricePerNight} DT',
                             style: const TextStyle(
-                                fontSize: 11, color: Colors.grey)),
-                      ]),
+                              fontSize: 11,
+                              color: Colors.grey,
+                            ),
+                          ),
+                        ],
+                      ),
                     ],
                   ),
                 ),
@@ -457,29 +527,50 @@ class _MapPainter extends CustomPainter {
     paint.color = Colors.white54;
     paint.style = PaintingStyle.stroke;
     paint.strokeWidth = 2;
-    canvas.drawLine(Offset(size.width * 0.2, size.height * 0.1),
-        Offset(size.width * 0.8, size.height * 0.9), paint);
-    canvas.drawLine(Offset(size.width * 0.1, size.height * 0.5),
-        Offset(size.width * 0.9, size.height * 0.5), paint);
-    canvas.drawLine(Offset(size.width * 0.5, size.height * 0.1),
-        Offset(size.width * 0.4, size.height * 0.9), paint);
+    canvas.drawLine(
+      Offset(size.width * 0.2, size.height * 0.1),
+      Offset(size.width * 0.8, size.height * 0.9),
+      paint,
+    );
+    canvas.drawLine(
+      Offset(size.width * 0.1, size.height * 0.5),
+      Offset(size.width * 0.9, size.height * 0.5),
+      paint,
+    );
+    canvas.drawLine(
+      Offset(size.width * 0.5, size.height * 0.1),
+      Offset(size.width * 0.4, size.height * 0.9),
+      paint,
+    );
 
     // Green regions
     paint.style = PaintingStyle.fill;
     paint.color = const Color(0xFF90C777).withOpacity(0.35);
     canvas.drawRRect(
-        RRect.fromRectAndRadius(
-            Rect.fromLTWH(size.width * 0.13, size.height * 0.05,
-                size.width * 0.35, size.height * 0.5),
-            const Radius.circular(20)),
-        paint);
+      RRect.fromRectAndRadius(
+        Rect.fromLTWH(
+          size.width * 0.13,
+          size.height * 0.05,
+          size.width * 0.35,
+          size.height * 0.5,
+        ),
+        const Radius.circular(20),
+      ),
+      paint,
+    );
     paint.color = const Color(0xFFD4C877).withOpacity(0.3);
     canvas.drawRRect(
-        RRect.fromRectAndRadius(
-            Rect.fromLTWH(size.width * 0.45, size.height * 0.5,
-                size.width * 0.5, size.height * 0.45),
-            const Radius.circular(20)),
-        paint);
+      RRect.fromRectAndRadius(
+        Rect.fromLTWH(
+          size.width * 0.45,
+          size.height * 0.5,
+          size.width * 0.5,
+          size.height * 0.45,
+        ),
+        const Radius.circular(20),
+      ),
+      paint,
+    );
   }
 
   @override
@@ -513,7 +604,7 @@ class _CreateOutingPageState extends State<CreateOutingPage> {
     'Montagne',
     'Désert',
     'Forêt',
-    'Autre'
+    'Autre',
   ];
 
   Future<void> _pickDate() async {
@@ -524,7 +615,8 @@ class _CreateOutingPageState extends State<CreateOutingPage> {
       lastDate: DateTime.now().add(const Duration(days: 365)),
       builder: (ctx, child) => Theme(
         data: ThemeData.light().copyWith(
-            colorScheme: ColorScheme.light(primary: Colors.green[700]!)),
+          colorScheme: ColorScheme.light(primary: Colors.green[700]!),
+        ),
         child: child!,
       ),
     );
@@ -537,7 +629,8 @@ class _CreateOutingPageState extends State<CreateOutingPage> {
       initialTime: const TimeOfDay(hour: 8, minute: 0),
       builder: (ctx, child) => Theme(
         data: ThemeData.light().copyWith(
-            colorScheme: ColorScheme.light(primary: Colors.green[700]!)),
+          colorScheme: ColorScheme.light(primary: Colors.green[700]!),
+        ),
         child: child!,
       ),
     );
@@ -549,22 +642,27 @@ class _CreateOutingPageState extends State<CreateOutingPage> {
       showDialog(
         context: context,
         builder: (_) => AlertDialog(
-          shape:
-              RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-          title: Row(children: [
-            Icon(Icons.check_circle, color: Colors.green[700]),
-            const SizedBox(width: 8),
-            const Text('Sortie créée !'),
-          ]),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(20),
+          ),
+          title: Row(
+            children: [
+              Icon(Icons.check_circle, color: Colors.green[700]),
+              const SizedBox(width: 8),
+              const Text('Sortie créée !'),
+            ],
+          ),
           content: Text(
-              'Votre sortie "${_titleCtrl.text}" a été créée avec succès.\nElle est maintenant visible par la communauté.'),
+            'Votre sortie "${_titleCtrl.text}" a été créée avec succès.\nElle est maintenant visible par la communauté.',
+          ),
           actions: [
             ElevatedButton(
               style: ElevatedButton.styleFrom(
                 backgroundColor: Colors.green[700],
                 foregroundColor: Colors.white,
                 shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(10)),
+                  borderRadius: BorderRadius.circular(10),
+                ),
               ),
               onPressed: () {
                 Navigator.pop(context);
@@ -604,17 +702,20 @@ class _CreateOutingPageState extends State<CreateOutingPage> {
                 child: Row(
                   children: [
                     IconButton(
-                      icon: const Icon(Icons.arrow_back_ios_new,
-                          color: Colors.white),
+                      icon: const Icon(
+                        Icons.arrow_back_ios_new,
+                        color: Colors.white,
+                      ),
                       onPressed: () => Navigator.pop(context),
                     ),
                     const Expanded(
                       child: Text(
                         'Créer une sortie',
                         style: TextStyle(
-                            color: Colors.white,
-                            fontSize: 20,
-                            fontWeight: FontWeight.bold),
+                          color: Colors.white,
+                          fontSize: 20,
+                          fontWeight: FontWeight.bold,
+                        ),
                       ),
                     ),
                   ],
@@ -632,25 +733,35 @@ class _CreateOutingPageState extends State<CreateOutingPage> {
                         _formCard([
                           _sectionTitle('Informations générales'),
                           const SizedBox(height: 12),
-                          _field(_titleCtrl, 'Titre de la sortie', Icons.title,
-                              (v) {
-                            if (v == null || v.isEmpty) return 'Champ requis';
-                            return null;
-                          }),
+                          _field(
+                            _titleCtrl,
+                            'Titre de la sortie',
+                            Icons.title,
+                            (v) {
+                              if (v == null || v.isEmpty) return 'Champ requis';
+                              return null;
+                            },
+                          ),
                           const SizedBox(height: 12),
                           _field(
-                              _locationCtrl, 'Lieu / Destination', Icons.place,
-                              (v) {
-                            if (v == null || v.isEmpty) return 'Champ requis';
-                            return null;
-                          }),
+                            _locationCtrl,
+                            'Lieu / Destination',
+                            Icons.place,
+                            (v) {
+                              if (v == null || v.isEmpty) return 'Champ requis';
+                              return null;
+                            },
+                          ),
                           const SizedBox(height: 12),
                           // Type selector
-                          const Text('Type de sortie',
-                              style: TextStyle(
-                                  fontSize: 13,
-                                  color: Colors.grey,
-                                  fontWeight: FontWeight.w500)),
+                          const Text(
+                            'Type de sortie',
+                            style: TextStyle(
+                              fontSize: 13,
+                              color: Colors.grey,
+                              fontWeight: FontWeight.w500,
+                            ),
+                          ),
                           const SizedBox(height: 8),
                           Wrap(
                             spacing: 8,
@@ -662,26 +773,32 @@ class _CreateOutingPageState extends State<CreateOutingPage> {
                                 child: AnimatedContainer(
                                   duration: const Duration(milliseconds: 150),
                                   padding: const EdgeInsets.symmetric(
-                                      horizontal: 14, vertical: 7),
+                                    horizontal: 14,
+                                    vertical: 7,
+                                  ),
                                   decoration: BoxDecoration(
                                     color: sel
                                         ? Colors.green[700]
                                         : Colors.green[50],
                                     borderRadius: BorderRadius.circular(20),
                                     border: Border.all(
-                                        color: sel
-                                            ? Colors.green[700]!
-                                            : Colors.green[200]!),
+                                      color: sel
+                                          ? Colors.green[700]!
+                                          : Colors.green[200]!,
+                                    ),
                                   ),
-                                  child: Text(t,
-                                      style: TextStyle(
-                                          color: sel
-                                              ? Colors.white
-                                              : Colors.green[700],
-                                          fontSize: 13,
-                                          fontWeight: sel
-                                              ? FontWeight.bold
-                                              : FontWeight.normal)),
+                                  child: Text(
+                                    t,
+                                    style: TextStyle(
+                                      color: sel
+                                          ? Colors.white
+                                          : Colors.green[700],
+                                      fontSize: 13,
+                                      fontWeight: sel
+                                          ? FontWeight.bold
+                                          : FontWeight.normal,
+                                    ),
+                                  ),
                                 ),
                               );
                             }).toList(),
@@ -703,8 +820,11 @@ class _CreateOutingPageState extends State<CreateOutingPage> {
                               ),
                               child: Row(
                                 children: [
-                                  Icon(Icons.calendar_today,
-                                      color: Colors.green[700], size: 20),
+                                  Icon(
+                                    Icons.calendar_today,
+                                    color: Colors.green[700],
+                                    size: 20,
+                                  ),
                                   const SizedBox(width: 10),
                                   Expanded(
                                     child: Text(
@@ -712,14 +832,17 @@ class _CreateOutingPageState extends State<CreateOutingPage> {
                                           ? 'Choisir une date'
                                           : '${_selectedDate!.day.toString().padLeft(2, '0')}/${_selectedDate!.month.toString().padLeft(2, '0')}/${_selectedDate!.year}',
                                       style: TextStyle(
-                                          color: _selectedDate == null
-                                              ? Colors.grey
-                                              : Colors.black87,
-                                          fontSize: 14),
+                                        color: _selectedDate == null
+                                            ? Colors.grey
+                                            : Colors.black87,
+                                        fontSize: 14,
+                                      ),
                                     ),
                                   ),
-                                  const Icon(Icons.chevron_right,
-                                      color: Colors.grey),
+                                  const Icon(
+                                    Icons.chevron_right,
+                                    color: Colors.grey,
+                                  ),
                                 ],
                               ),
                             ),
@@ -737,8 +860,11 @@ class _CreateOutingPageState extends State<CreateOutingPage> {
                               ),
                               child: Row(
                                 children: [
-                                  Icon(Icons.access_time,
-                                      color: Colors.green[700], size: 20),
+                                  Icon(
+                                    Icons.access_time,
+                                    color: Colors.green[700],
+                                    size: 20,
+                                  ),
                                   const SizedBox(width: 10),
                                   Expanded(
                                     child: Text(
@@ -746,14 +872,17 @@ class _CreateOutingPageState extends State<CreateOutingPage> {
                                           ? 'Choisir une heure'
                                           : '${_selectedTime!.hour.toString().padLeft(2, '0')}:${_selectedTime!.minute.toString().padLeft(2, '0')}',
                                       style: TextStyle(
-                                          color: _selectedTime == null
-                                              ? Colors.grey
-                                              : Colors.black87,
-                                          fontSize: 14),
+                                        color: _selectedTime == null
+                                            ? Colors.grey
+                                            : Colors.black87,
+                                        fontSize: 14,
+                                      ),
                                     ),
                                   ),
-                                  const Icon(Icons.chevron_right,
-                                      color: Colors.grey),
+                                  const Icon(
+                                    Icons.chevron_right,
+                                    color: Colors.grey,
+                                  ),
                                 ],
                               ),
                             ),
@@ -766,9 +895,13 @@ class _CreateOutingPageState extends State<CreateOutingPage> {
                           Row(
                             mainAxisAlignment: MainAxisAlignment.spaceBetween,
                             children: [
-                              const Text('Nombre max de participants',
-                                  style: TextStyle(
-                                      fontSize: 13, color: Colors.grey)),
+                              const Text(
+                                'Nombre max de participants',
+                                style: TextStyle(
+                                  fontSize: 13,
+                                  color: Colors.grey,
+                                ),
+                              ),
                               Row(
                                 children: [
                                   GestureDetector(
@@ -779,15 +912,21 @@ class _CreateOutingPageState extends State<CreateOutingPage> {
                                     child: CircleAvatar(
                                       radius: 16,
                                       backgroundColor: Colors.green[50],
-                                      child: Icon(Icons.remove,
-                                          size: 16, color: Colors.green[700]),
+                                      child: Icon(
+                                        Icons.remove,
+                                        size: 16,
+                                        color: Colors.green[700],
+                                      ),
                                     ),
                                   ),
                                   const SizedBox(width: 12),
-                                  Text('$_maxParticipants',
-                                      style: const TextStyle(
-                                          fontSize: 18,
-                                          fontWeight: FontWeight.bold)),
+                                  Text(
+                                    '$_maxParticipants',
+                                    style: const TextStyle(
+                                      fontSize: 18,
+                                      fontWeight: FontWeight.bold,
+                                    ),
+                                  ),
                                   const SizedBox(width: 12),
                                   GestureDetector(
                                     onTap: () => setState(() {
@@ -797,8 +936,11 @@ class _CreateOutingPageState extends State<CreateOutingPage> {
                                     child: CircleAvatar(
                                       radius: 16,
                                       backgroundColor: Colors.green[700],
-                                      child: const Icon(Icons.add,
-                                          size: 16, color: Colors.white),
+                                      child: const Icon(
+                                        Icons.add,
+                                        size: 16,
+                                        color: Colors.white,
+                                      ),
                                     ),
                                   ),
                                 ],
@@ -817,7 +959,9 @@ class _CreateOutingPageState extends State<CreateOutingPage> {
                               hintText:
                                   'Décrivez votre sortie, ce qu\'il faut emporter, le niveau requis...',
                               hintStyle: TextStyle(
-                                  color: Colors.grey[400], fontSize: 13),
+                                color: Colors.grey[400],
+                                fontSize: 13,
+                              ),
                               filled: true,
                               fillColor: Colors.grey[100],
                               border: OutlineInputBorder(
@@ -833,14 +977,19 @@ class _CreateOutingPageState extends State<CreateOutingPage> {
                           height: 52,
                           child: ElevatedButton.icon(
                             icon: const Icon(Icons.check_circle_outline),
-                            label: const Text('Créer la sortie',
-                                style: TextStyle(
-                                    fontSize: 16, fontWeight: FontWeight.bold)),
+                            label: const Text(
+                              'Créer la sortie',
+                              style: TextStyle(
+                                fontSize: 16,
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
                             style: ElevatedButton.styleFrom(
                               backgroundColor: Colors.green[700],
                               foregroundColor: Colors.white,
                               shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(14)),
+                                borderRadius: BorderRadius.circular(14),
+                              ),
                             ),
                             onPressed: _submit,
                           ),
@@ -858,30 +1007,40 @@ class _CreateOutingPageState extends State<CreateOutingPage> {
   }
 
   Widget _formCard(List<Widget> children) => Container(
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(18),
-          border: Border(
-            left: BorderSide(color: Colors.green[600]!, width: 4),
-          ),
-          boxShadow: [
-            BoxShadow(
-                color: Colors.green.withOpacity(0.15),
-                blurRadius: 14,
-                offset: const Offset(0, 5))
-          ],
+    decoration: BoxDecoration(
+      color: Colors.white,
+      borderRadius: BorderRadius.circular(18),
+      border: Border(left: BorderSide(color: Colors.green[600]!, width: 4)),
+      boxShadow: [
+        BoxShadow(
+          color: Colors.green.withOpacity(0.15),
+          blurRadius: 14,
+          offset: const Offset(0, 5),
         ),
-        padding: const EdgeInsets.all(16),
-        child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start, children: children),
-      );
+      ],
+    ),
+    padding: const EdgeInsets.all(16),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: children,
+    ),
+  );
 
-  Widget _sectionTitle(String t) => Text(t,
-      style: TextStyle(
-          fontSize: 15, fontWeight: FontWeight.bold, color: Colors.green[700]));
+  Widget _sectionTitle(String t) => Text(
+    t,
+    style: TextStyle(
+      fontSize: 15,
+      fontWeight: FontWeight.bold,
+      color: Colors.green[700],
+    ),
+  );
 
-  Widget _field(TextEditingController ctrl, String hint, IconData icon,
-      String? Function(String?) validator) {
+  Widget _field(
+    TextEditingController ctrl,
+    String hint,
+    IconData icon,
+    String? Function(String?) validator,
+  ) {
     return TextFormField(
       controller: ctrl,
       validator: validator,
@@ -1000,7 +1159,8 @@ class _AiChatPageState extends State<AiChatPage> {
       setState(() {
         _isTyping = false;
         _messages.add(
-            _IAMessage(text: _getResponse(text), isUser: false, time: timeStr));
+          _IAMessage(text: _getResponse(text), isUser: false, time: timeStr),
+        );
       });
       _scrollDown();
     });
@@ -1044,8 +1204,10 @@ class _AiChatPageState extends State<AiChatPage> {
                 child: Row(
                   children: [
                     IconButton(
-                      icon: const Icon(Icons.arrow_back_ios_new,
-                          color: Colors.white),
+                      icon: const Icon(
+                        Icons.arrow_back_ios_new,
+                        color: Colors.white,
+                      ),
                       onPressed: () => Navigator.pop(context),
                     ),
                     const CircleAvatar(
@@ -1057,20 +1219,29 @@ class _AiChatPageState extends State<AiChatPage> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text('Assistant IA',
-                              style: TextStyle(
-                                  color: Colors.white,
-                                  fontSize: 17,
-                                  fontWeight: FontWeight.bold)),
-                          Text('Camping & Outdoor',
-                              style: TextStyle(
-                                  color: Colors.white70, fontSize: 11)),
+                          Text(
+                            'Assistant IA',
+                            style: TextStyle(
+                              color: Colors.white,
+                              fontSize: 17,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                          Text(
+                            'Camping & Outdoor',
+                            style: TextStyle(
+                              color: Colors.white70,
+                              fontSize: 11,
+                            ),
+                          ),
                         ],
                       ),
                     ),
                     Container(
                       padding: const EdgeInsets.symmetric(
-                          horizontal: 8, vertical: 4),
+                        horizontal: 8,
+                        vertical: 4,
+                      ),
                       decoration: BoxDecoration(
                         color: Colors.green[800],
                         borderRadius: BorderRadius.circular(20),
@@ -1078,12 +1249,16 @@ class _AiChatPageState extends State<AiChatPage> {
                       child: const Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          Icon(Icons.circle,
-                              color: Colors.greenAccent, size: 8),
+                          Icon(
+                            Icons.circle,
+                            color: Colors.greenAccent,
+                            size: 8,
+                          ),
                           SizedBox(width: 4),
-                          Text('En ligne',
-                              style:
-                                  TextStyle(color: Colors.white, fontSize: 11)),
+                          Text(
+                            'En ligne',
+                            style: TextStyle(color: Colors.white, fontSize: 11),
+                          ),
                         ],
                       ),
                     ),
@@ -1126,29 +1301,40 @@ class _AiChatPageState extends State<AiChatPage> {
                         if (_messages.length == 1)
                           Padding(
                             padding: const EdgeInsets.symmetric(
-                                horizontal: 12, vertical: 4),
+                              horizontal: 12,
+                              vertical: 4,
+                            ),
                             child: Wrap(
                               spacing: 8,
                               runSpacing: 6,
                               children: _suggestions
-                                  .map((s) => GestureDetector(
-                                        onTap: () => _send(s),
-                                        child: Container(
-                                          padding: const EdgeInsets.symmetric(
-                                              horizontal: 12, vertical: 8),
-                                          decoration: BoxDecoration(
-                                            color: Colors.white,
-                                            borderRadius:
-                                                BorderRadius.circular(20),
-                                            border: Border.all(
-                                                color: Colors.green[200]!),
-                                          ),
-                                          child: Text(s,
-                                              style: TextStyle(
-                                                  color: Colors.green[700],
-                                                  fontSize: 12)),
+                                  .map(
+                                    (s) => GestureDetector(
+                                      onTap: () => _send(s),
+                                      child: Container(
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 12,
+                                          vertical: 8,
                                         ),
-                                      ))
+                                        decoration: BoxDecoration(
+                                          color: Colors.white,
+                                          borderRadius: BorderRadius.circular(
+                                            20,
+                                          ),
+                                          border: Border.all(
+                                            color: Colors.green[200]!,
+                                          ),
+                                        ),
+                                        child: Text(
+                                          s,
+                                          style: TextStyle(
+                                            color: Colors.green[700],
+                                            fontSize: 12,
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                  )
                                   .toList(),
                             ),
                           ),
@@ -1171,7 +1357,9 @@ class _AiChatPageState extends State<AiChatPage> {
                                       hintText: 'Posez une question...',
                                       border: InputBorder.none,
                                       contentPadding: EdgeInsets.symmetric(
-                                          horizontal: 16, vertical: 12),
+                                        horizontal: 16,
+                                        vertical: 12,
+                                      ),
                                     ),
                                     onSubmitted: (_) => _send(),
                                   ),
@@ -1183,8 +1371,11 @@ class _AiChatPageState extends State<AiChatPage> {
                                 child: CircleAvatar(
                                   backgroundColor: Colors.green[700],
                                   radius: 24,
-                                  child: const Icon(Icons.send,
-                                      color: Colors.white, size: 20),
+                                  child: const Icon(
+                                    Icons.send,
+                                    color: Colors.white,
+                                    size: 20,
+                                  ),
                                 ),
                               ),
                             ],
@@ -1212,8 +1403,9 @@ class _IaBubble extends StatelessWidget {
     return Align(
       alignment: msg.isUser ? Alignment.centerRight : Alignment.centerLeft,
       child: Row(
-        mainAxisAlignment:
-            msg.isUser ? MainAxisAlignment.end : MainAxisAlignment.start,
+        mainAxisAlignment: msg.isUser
+            ? MainAxisAlignment.end
+            : MainAxisAlignment.start,
         crossAxisAlignment: CrossAxisAlignment.end,
         children: [
           if (!msg.isUser) ...[
@@ -1229,7 +1421,8 @@ class _IaBubble extends StatelessWidget {
               margin: const EdgeInsets.only(bottom: 8),
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
               constraints: BoxConstraints(
-                  maxWidth: MediaQuery.of(context).size.width * 0.72),
+                maxWidth: MediaQuery.of(context).size.width * 0.72,
+              ),
               decoration: BoxDecoration(
                 color: msg.isUser ? Colors.green[700] : Colors.white,
                 borderRadius: BorderRadius.only(
@@ -1240,7 +1433,9 @@ class _IaBubble extends StatelessWidget {
                 ),
                 boxShadow: [
                   BoxShadow(
-                      color: Colors.black.withOpacity(0.05), blurRadius: 6)
+                    color: Colors.black.withOpacity(0.05),
+                    blurRadius: 6,
+                  ),
                 ],
               ),
               child: Column(
@@ -1288,15 +1483,12 @@ class _TypingIndicator extends StatelessWidget {
           color: Colors.white,
           borderRadius: BorderRadius.circular(16),
           boxShadow: [
-            BoxShadow(color: Colors.black.withOpacity(0.05), blurRadius: 6)
+            BoxShadow(color: Colors.black.withOpacity(0.05), blurRadius: 6),
           ],
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
-          children: List.generate(
-            3,
-            (i) => _Dot(delay: i * 200),
-          ),
+          children: List.generate(3, (i) => _Dot(delay: i * 200)),
         ),
       ),
     );
@@ -1319,11 +1511,13 @@ class _DotState extends State<_Dot> with SingleTickerProviderStateMixin {
   void initState() {
     super.initState();
     _ctrl = AnimationController(
-        vsync: this, duration: const Duration(milliseconds: 600))
-      ..repeat(reverse: true);
-    _anim = Tween<double>(begin: 0, end: -6).animate(
-      CurvedAnimation(parent: _ctrl, curve: Curves.easeInOut),
-    );
+      vsync: this,
+      duration: const Duration(milliseconds: 600),
+    )..repeat(reverse: true);
+    _anim = Tween<double>(
+      begin: 0,
+      end: -6,
+    ).animate(CurvedAnimation(parent: _ctrl, curve: Curves.easeInOut));
     Future.delayed(Duration(milliseconds: widget.delay), () {
       if (mounted) _ctrl.forward();
     });
@@ -1346,8 +1540,10 @@ class _DotState extends State<_Dot> with SingleTickerProviderStateMixin {
           child: Container(
             width: 7,
             height: 7,
-            decoration:
-                BoxDecoration(color: Colors.green[400], shape: BoxShape.circle),
+            decoration: BoxDecoration(
+              color: Colors.green[400],
+              shape: BoxShape.circle,
+            ),
           ),
         ),
       ),

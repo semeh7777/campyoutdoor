@@ -1,5 +1,6 @@
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
+import 'package:pfe_app/services/auth_service.dart';
 
 class Register extends StatefulWidget {
   const Register({super.key});
@@ -195,15 +196,23 @@ class _RegisterState extends State<Register> {
                             fontFamily: 'Inter',
                           ),
                         ),
-                        onPressed: () {
+                        onPressed: () async {
                           if (_formRegisterKey.currentState!.validate()) {
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              const SnackBar(
-                                content:
-                                    Text("Inscription réussie"),
-                              ),
+                            final success = await AuthService.register(
+                              controllerName.text.trim(),
+                              controllerEmail.text.trim(),
+                              controllerPassword.text,
                             );
-                            Navigator.pop(context);
+                            if (success && context.mounted) {
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                const SnackBar(content: Text("Inscription réussie. Connectez-vous!")),
+                              );
+                              Navigator.pop(context);
+                            } else if (context.mounted) {
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                const SnackBar(content: Text("Échec de l'inscription")),
+                              );
+                            }
                           }
                         },
                       ),
