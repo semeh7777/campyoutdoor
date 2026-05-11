@@ -13,120 +13,84 @@ class ForgetPassword extends StatefulWidget {
 
 class _ForgetPasswordState extends State<ForgetPassword> {
   final _formKey = GlobalKey<FormState>();
-  final TextEditingController _emailCtrl = TextEditingController();
-  bool _isLoading = false;
-
-  // ─── Singleton controller ────────────────────────────────────────────────
-  final _auth = AuthController.instance;
+  final TextEditingController controllerEmail = TextEditingController();
+  bool isLoading = false;
 
   @override
   void dispose() {
-    _emailCtrl.dispose();
+    controllerEmail.dispose();
     super.dispose();
   }
 
-  Future<void> _resetPassword() async {
+  Future<void> _handleReset() async {
     if (!_formKey.currentState!.validate()) return;
-    setState(() => _isLoading = true);
 
-    final success = await _auth.forgotPassword(_emailCtrl.text);
+    setState(() => isLoading = true);
 
-    if (!mounted) return;
-    setState(() => _isLoading = false);
-
-    if (success) {
-      AppUtils.showSnackBar(context, 'Lien de réinitialisation envoyé');
-      Navigator.pop(context);
-    } else {
-      AppUtils.showSnackBar(
-        context,
-        "Erreur lors de l'envoi de l'email",
-        isError: true,
-      );
+    try {
+      final success = await AuthController.instance.forgotPassword(controllerEmail.text.trim());
+      if (success && mounted) {
+        AppUtils.showSnackBar(context, "Lien de réinitialisation envoyé par email");
+        Navigator.pop(context);
+      } else if (mounted) {
+        AppUtils.showSnackBar(context, "Erreur lors de l'envoi de l'email", isError: true);
+      }
+    } catch (e) {
+      if (mounted) AppUtils.showSnackBar(context, "Erreur: $e", isError: true);
+    } finally {
+      if (mounted) setState(() => isLoading = false);
     }
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Colors.white,
-      body: SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.symmetric(horizontal: 25),
+      body: SingleChildScrollView(
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 25.0),
           child: Column(
             children: [
-              const SizedBox(height: 40),
-
-              // ─── Logo ─────────────────────────────────────────────────────
+              const SizedBox(height: 80),
               const Icon(Icons.forest, size: 100, color: Color(0xFF27BA65)),
               const SizedBox(height: 20),
-
               const Text(
-                'Mot de passe oublié',
-                style: TextStyle(
-                  color: Color(0xFF0F172A),
-                  fontSize: 26,
-                  fontWeight: FontWeight.bold,
-                  fontFamily: 'Inter',
-                ),
+                "Mot de passe oublié",
+                style: TextStyle(color: Color(0xFF0F172A), fontSize: 26, fontWeight: FontWeight.bold),
               ),
               const SizedBox(height: 10),
-              const Padding(
-                padding: EdgeInsets.symmetric(horizontal: 20),
-                child: Text(
-                  'Entrez votre email pour recevoir un lien de réinitialisation',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    color: Color(0xFF64748B),
-                    fontSize: 15,
-                    fontFamily: 'Inter',
-                  ),
-                ),
+              const Text(
+                "Entrez votre email pour recevoir un lien de réinitialisation",
+                textAlign: TextAlign.center,
+                style: TextStyle(color: Color(0xFF64748B), fontSize: 16),
               ),
-
-              const SizedBox(height: 36),
-
-              // ─── Form ─────────────────────────────────────────────────────
+              const SizedBox(height: 40),
               Form(
                 key: _formKey,
-                child: Column(
-                  children: [
-                    // Email
-                    AppTextField(
-                      controller: _emailCtrl,
-                      label: 'Adresse email',
-                      hintText: 'exemple@gmail.com',
-                      prefixIcon: Icons.email,
-                      keyboardType: TextInputType.emailAddress,
-                      validator: (value) {
-                        if (value == null || value.trim().isEmpty) {
-                          return 'Email vide';
-                        }
-                        if (!AppUtils.isValidEmail(value)) {
-                          return 'Entrez un email correct';
-                        }
-                        return null;
-                      },
-                    ),
-
-                    const SizedBox(height: 30),
-
-                    AppPrimaryButton(
-                      label: 'Envoyer',
-                      isLoading: _isLoading,
-                      onPressed: _resetPassword,
-                    ),
-
-                    const SizedBox(height: 16),
-
-                    AppOutlinedButton(
-                      label: 'Retour à la connexion',
-                      icon: Icons.arrow_back_rounded,
-                      onPressed: () => Navigator.pop(context),
-                    ),
-
-                    const SizedBox(height: 20),
-                  ],
+                child: AppTextField(
+                  label: "Adresse email",
+                  hintText: "exemple@gmail.com",
+                  controller: controllerEmail,
+                  prefixIcon: Icons.email,
+                  keyboardType: TextInputType.emailAddress,
+                  validator: (v) {
+                    if (v == null || v.isEmpty) return "Email obligatoire";
+                    if (!AppUtils.isValidEmail(v)) return "Email invalide";
+                    return null;
+                  },
+                ),
+              ),
+              const SizedBox(height: 30),
+              AppPrimaryButton(
+                text: "Envoyer le lien",
+                isLoading: isLoading,
+                onPressed: _handleReset,
+              ),
+              const SizedBox(height: 20),
+              TextButton(
+                onPressed: () => Navigator.pop(context),
+                child: const Text(
+                  "Retour à la connexion",
+                  style: TextStyle(color: Color(0xFF27BA65), fontWeight: FontWeight.bold),
                 ),
               ),
             ],

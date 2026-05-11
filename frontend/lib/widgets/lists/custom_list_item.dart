@@ -1,197 +1,79 @@
 import 'package:flutter/material.dart';
-import 'package:pfe_app/core/theme/app_theme.dart';
 
-/// Item de liste générique avec icône, titre, et sous-titre.
 class AppListItem extends StatelessWidget {
-  final IconData icon;
   final String title;
-  final String? subtitle;
-  final Color? iconColor;
-  final Widget? trailing;
+  final String subtitle;
+  final Widget? leading;
+  final List<Widget>? actions;
   final VoidCallback? onTap;
-  final VoidCallback? onDelete;
-  final VoidCallback? onEdit;
 
   const AppListItem({
     super.key,
-    required this.icon,
     required this.title,
-    this.subtitle,
-    this.iconColor,
-    this.trailing,
+    required this.subtitle,
+    this.leading,
+    this.actions,
     this.onTap,
-    this.onDelete,
-    this.onEdit,
   });
 
   @override
   Widget build(BuildContext context) {
-    final color = iconColor ?? AppTheme.primaryGreen;
     return Card(
-      margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+      elevation: 0,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(AppTheme.radiusMedium),
+        borderRadius: BorderRadius.circular(16),
+        side: const BorderSide(color: Color(0xFFE2E8F0)),
       ),
-      elevation: 1,
-      child: InkWell(
+      margin: const EdgeInsets.only(bottom: 12),
+      child: ListTile(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(AppTheme.radiusMedium),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-          child: Row(
-            children: [
-              // Icon container
-              Container(
-                width: 44,
-                height: 44,
-                decoration: BoxDecoration(
-                  color: color.withOpacity(0.12),
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: Icon(icon, color: color, size: 22),
+        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+        leading: leading ??
+            Container(
+              padding: const EdgeInsets.all(8),
+              decoration: BoxDecoration(
+                color: const Color(0xFF27BA65).withOpacity(0.1),
+                borderRadius: BorderRadius.circular(12),
               ),
-              const SizedBox(width: 14),
-              // Title + subtitle
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      title,
-                      style: const TextStyle(
-                        fontSize: 14,
-                        fontWeight: FontWeight.w600,
-                        fontFamily: 'Inter',
-                        color: AppTheme.textDark,
-                      ),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                    if (subtitle != null) ...[
-                      const SizedBox(height: 3),
-                      Text(
-                        subtitle!,
-                        style: const TextStyle(
-                          fontSize: 12,
-                          color: AppTheme.textMedium,
-                          fontFamily: 'Inter',
-                        ),
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ],
-                  ],
-                ),
-              ),
-              // Actions or trailing
-              if (trailing != null)
-                trailing!
-              else if (onEdit != null || onDelete != null)
-                Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    if (onEdit != null)
-                      IconButton(
-                        icon: const Icon(
-                          Icons.edit_rounded,
-                          size: 20,
-                          color: Colors.blue,
-                        ),
-                        onPressed: onEdit,
-                        tooltip: 'Modifier',
-                        padding: EdgeInsets.zero,
-                        constraints: const BoxConstraints(
-                          minWidth: 32,
-                          minHeight: 32,
-                        ),
-                      ),
-                    if (onDelete != null)
-                      IconButton(
-                        icon: const Icon(
-                          Icons.delete_rounded,
-                          size: 20,
-                          color: Colors.red,
-                        ),
-                        onPressed: onDelete,
-                        tooltip: 'Supprimer',
-                        padding: EdgeInsets.zero,
-                        constraints: const BoxConstraints(
-                          minWidth: 32,
-                          minHeight: 32,
-                        ),
-                      ),
-                  ],
-                )
-              else
-                const Icon(
-                  Icons.chevron_right_rounded,
-                  color: AppTheme.textLight,
-                ),
-            ],
-          ),
+              child: const Icon(Icons.location_on, color: Color(0xFF27BA65)),
+            ),
+        title: Text(
+          title,
+          style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
         ),
+        subtitle: Text(
+          subtitle,
+          style: const TextStyle(color: Color(0xFF64748B), fontSize: 14),
+        ),
+        trailing: actions != null ? Row(mainAxisSize: MainAxisSize.min, children: actions!) : null,
       ),
     );
   }
 }
 
-/// Widget d'état vide (no data).
 class AppEmptyState extends StatelessWidget {
+  final String message;
   final IconData icon;
-  final String title;
-  final String? subtitle;
-  final Widget? action;
 
   const AppEmptyState({
     super.key,
-    required this.icon,
-    required this.title,
-    this.subtitle,
-    this.action,
+    required this.message,
+    this.icon = Icons.inbox_outlined,
   });
 
   @override
   Widget build(BuildContext context) {
     return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(32),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Container(
-              padding: const EdgeInsets.all(24),
-              decoration: BoxDecoration(
-                color: AppTheme.accentGreen,
-                shape: BoxShape.circle,
-              ),
-              child: Icon(icon, size: 48, color: AppTheme.midGreen),
-            ),
-            const SizedBox(height: 16),
-            Text(
-              title,
-              style: const TextStyle(
-                fontSize: 16,
-                fontWeight: FontWeight.w600,
-                color: AppTheme.textDark,
-                fontFamily: 'Inter',
-              ),
-              textAlign: TextAlign.center,
-            ),
-            if (subtitle != null) ...[
-              const SizedBox(height: 8),
-              Text(
-                subtitle!,
-                style: const TextStyle(
-                  fontSize: 13,
-                  color: AppTheme.textMedium,
-                  fontFamily: 'Inter',
-                ),
-                textAlign: TextAlign.center,
-              ),
-            ],
-            if (action != null) ...[const SizedBox(height: 20), action!],
-          ],
-        ),
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Icon(icon, size: 64, color: const Color(0xFF94A3B8)),
+          const SizedBox(height: 16),
+          Text(
+            message,
+            style: const TextStyle(color: Color(0xFF64748B), fontSize: 16),
+          ),
+        ],
       ),
     );
   }

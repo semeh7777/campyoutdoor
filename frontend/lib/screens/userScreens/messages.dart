@@ -1,7 +1,16 @@
-﻿import 'package:flutter/material.dart';
+import 'package:flutter/material.dart';
 import 'dart:convert';
 import 'package:pfe_app/services/api_service.dart';
 import 'package:pfe_app/services/auth_service.dart';
+import 'package:pfe_app/widgets/input/custom_input.dart';
+import 'package:image_picker/image_picker.dart';
+import 'package:record/record.dart';
+import 'package:path_provider/path_provider.dart';
+import 'package:permission_handler/permission_handler.dart';
+import 'dart:io';
+import 'package:http/http.dart' as http;
+import 'package:audioplayers/audioplayers.dart';
+import 'package:pfe_app/config/api_config.dart';
 
 //  Data model
 // ─────────────────────────────────────────────
@@ -16,9 +25,14 @@ class _Conversation {
   final Color avatarColor;
   final List<_ChatMessage> messages;
 
+  final bool isSortie;
+  final bool isSite;
+
   _Conversation({
     required this.id,
     required this.isGroup,
+    this.isSortie = false,
+    this.isSite = false,
     required this.name,
     required this.lastMessage,
     required this.time,
@@ -73,28 +87,39 @@ class _MessagesState extends State<Messages> {
         Map<String, _Conversation> convoMap = {};
 
         for (var msg in data) {
-          final isGroup = msg['sortie_id'] != null;
-          final partnerId = isGroup
+          final isSortie = msg['sortie_id'] != null;
+          final isSite = msg['site_id'] != null;
+          final isGroup = isSortie || isSite;
+
+          final partnerId = isSortie
               ? msg['sortie_id'].toString()
-              : (msg['expediteur_id'].toString() == userId
-                    ? msg['destinataire_id']?.toString()
-                    : msg['expediteur_id']?.toString());
+              : (isSite 
+                  ? msg['site_id'].toString()
+                  : (msg['expediteur_id'].toString() == userId
+                        ? msg['destinataire_id']?.toString()
+                        : msg['expediteur_id']?.toString()));
 
           if (partnerId == null && !isGroup) continue;
 
-          final convoId = isGroup ? 'group_$partnerId' : 'user_$partnerId';
+          final convoId = isSortie 
+              ? 'sortie_$partnerId' 
+              : (isSite ? 'site_$partnerId' : 'user_$partnerId');
 
           if (!convoMap.containsKey(convoId)) {
-            final name = isGroup
-                ? (msg['sortie_titre'] ?? 'Groupe')
-                : (msg['expediteur_id'].toString() == userId
-                          ? msg['destinataire_nom']
-                          : msg['expediteur_nom']) ??
-                      'Utilisateur';
+            final name = isSortie
+                ? (msg['sortie_titre'] ?? 'Groupe Sortie')
+                : (isSite 
+                    ? (msg['site_nom'] ?? 'Groupe Camping')
+                    : (msg['expediteur_id'].toString() == userId
+                              ? msg['destinataire_nom']
+                              : msg['expediteur_nom']) ??
+                          'Utilisateur');
 
             convoMap[convoId] = _Conversation(
               id: partnerId!,
               isGroup: isGroup,
+              isSortie: isSortie,
+              isSite: isSite,
               name: name,
               lastMessage: msg['contenu'] ?? '',
               time: _formatTime(msg['created_at']),
@@ -104,7 +129,9 @@ class _MessagesState extends State<Messages> {
                         ? name.substring(0, 2).toUpperCase()
                         : name.toUpperCase())
                   : '??',
-              avatarColor: isGroup ? Colors.brown : Colors.blue,
+              avatarColor: isSortie 
+                  ? Colors.brown 
+                  : (isSite ? Colors.green[800]! : Colors.blue),
               messages: [],
             );
           }
@@ -113,6 +140,8 @@ class _MessagesState extends State<Messages> {
             0,
             _ChatMessage(
               text: msg['contenu'] ?? '',
+              mediaUrl: msg['media_url'],
+              mediaType: msg['media_type'] ?? 'text',
               isMe: msg['expediteur_id'].toString() == userId,
               time: _formatTime(msg['created_at']),
             ),
@@ -192,31 +221,12 @@ class _MessagesState extends State<Messages> {
                 ),
               ),
 
-              // ── Search ──
+              // ── Search bar ──
               Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 16),
-                child: Container(
-                  decoration: BoxDecoration(
-                    color: Colors.white,
-                    borderRadius: BorderRadius.circular(14),
-                    boxShadow: [
-                      BoxShadow(
-                        color: Colors.black.withOpacity(0.08),
-                        blurRadius: 12,
-                        offset: const Offset(0, 4),
-                      ),
-                    ],
-                  ),
-                  child: TextField(
-                    onChanged: (v) => setState(() => _search = v),
-                    decoration: InputDecoration(
-                      hintText: 'Rechercher une conversation...',
-                      hintStyle: TextStyle(color: Colors.grey[400]),
-                      prefixIcon: Icon(Icons.search, color: Colors.green[700]),
-                      border: InputBorder.none,
-                      contentPadding: const EdgeInsets.symmetric(vertical: 14),
-                    ),
-                  ),
+                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                child: AppSearchField(
+                  hintText: 'Rechercher une conversation...',
+                  onChanged: (v) => setState(() => _search = v),
                 ),
               ),
               const SizedBox(height: 14),
@@ -404,9 +414,17 @@ class _ConvoTile extends StatelessWidget {
 // ─────────────────────────────────────────────
 class _ChatMessage {
   final String text;
+  final String? mediaUrl;
+  final String mediaType; // 'text', 'image', 'video', 'audio'
   final bool isMe;
   final String time;
-  _ChatMessage({required this.text, required this.isMe, required this.time});
+  _ChatMessage({
+    required this.text,
+    this.mediaUrl,
+    this.mediaType = 'text',
+    required this.isMe,
+    required this.time,
+  });
 }
 
 class _ChatPage extends StatefulWidget {
@@ -422,6 +440,11 @@ class _ChatPageState extends State<_ChatPage> {
   final TextEditingController _controller = TextEditingController();
   final ScrollController _scroll = ScrollController();
   late List<_ChatMessage> _messages;
+  
+  final AudioRecorder _audioRecorder = AudioRecorder();
+  bool _isRecording = false;
+  final ImagePicker _picker = ImagePicker();
+  String? _recordingPath;
 
   @override
   void initState() {
@@ -430,6 +453,14 @@ class _ChatPageState extends State<_ChatPage> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _scrollToBottom();
     });
+  }
+
+  @override
+  void dispose() {
+    _audioRecorder.dispose();
+    _controller.dispose();
+    _scroll.dispose();
+    super.dispose();
   }
 
   void _scrollToBottom() {
@@ -442,15 +473,17 @@ class _ChatPageState extends State<_ChatPage> {
     }
   }
 
-  Future<void> _send() async {
-    final text = _controller.text.trim();
-    if (text.isEmpty) return;
+  Future<void> _send({String? text, String? mediaUrl, String mediaType = 'text'}) async {
+    final content = text ?? _controller.text.trim();
+    if (content.isEmpty && mediaUrl == null) return;
 
     final currentUserId = widget.currentUserId;
     if (currentUserId.isEmpty) return;
 
     final newMessage = _ChatMessage(
-      text: text,
+      text: content,
+      mediaUrl: mediaUrl,
+      mediaType: mediaType,
       isMe: true,
       time:
           '${TimeOfDay.now().hour.toString().padLeft(2, '0')}:${TimeOfDay.now().minute.toString().padLeft(2, '0')}',
@@ -459,25 +492,89 @@ class _ChatPageState extends State<_ChatPage> {
     setState(() {
       _messages.add(newMessage);
     });
-    _controller.clear();
+    if (text == null) _controller.clear();
 
     Future.delayed(const Duration(milliseconds: 100), _scrollToBottom);
 
     try {
       final body = {
         'expediteur_id': int.parse(currentUserId),
-        'destinataire_id': widget.convo.isGroup
-            ? null
-            : int.parse(widget.convo.id),
-        'sortie_id': widget.convo.isGroup ? int.parse(widget.convo.id) : null,
-        'contenu': text,
+        'destinataire_id': widget.convo.isGroup ? null : int.parse(widget.convo.id),
+        'sortie_id': widget.convo.isSortie ? int.parse(widget.convo.id) : null,
+        'site_id': widget.convo.isSite ? int.parse(widget.convo.id) : null,
+        'contenu': content,
+        'media_url': mediaUrl,
+        'media_type': mediaType,
       };
       final response = await ApiService.post('/messages', body);
       if (response.statusCode != 201) {
-        print('Failed to send message');
+        print('Failed to send message: ${response.body}');
       }
     } catch (e) {
       print('Error sending message: $e');
+    }
+  }
+
+  Future<void> _pickMedia(bool isVideo) async {
+    final XFile? file = isVideo 
+        ? await _picker.pickVideo(source: ImageSource.gallery)
+        : await _picker.pickImage(source: ImageSource.gallery);
+    
+    if (file != null) {
+      final url = await _uploadFile(File(file.path));
+      if (url != null) {
+        _send(mediaUrl: url, mediaType: isVideo ? 'video' : 'image');
+      }
+    }
+  }
+
+  Future<String?> _uploadFile(File file) async {
+    try {
+      final request = http.MultipartRequest(
+        'POST',
+        Uri.parse('${ApiConfig.baseUrl}/upload'),
+      );
+      request.files.add(await http.MultipartFile.fromPath('file', file.path));
+      
+      final streamedResponse = await request.send();
+      final response = await http.Response.fromStream(streamedResponse);
+      
+      if (response.statusCode == 200) {
+        final data = jsonDecode(response.body);
+        return data['url'];
+      }
+      return null;
+    } catch (e) {
+      print('Upload error: $e');
+      return null;
+    }
+  }
+
+  Future<void> _toggleRecording() async {
+    try {
+      if (_isRecording) {
+        final path = await _audioRecorder.stop();
+        setState(() => _isRecording = false);
+        if (path != null) {
+          final url = await _uploadFile(File(path));
+          if (url != null) {
+            _send(mediaUrl: url, mediaType: 'audio');
+          }
+        }
+      } else {
+        if (await _audioRecorder.hasPermission()) {
+          final directory = await getApplicationDocumentsDirectory();
+          final path = '${directory.path}/audio_${DateTime.now().millisecondsSinceEpoch}.m4a';
+          
+          await _audioRecorder.start(const RecordConfig(), path: path);
+          setState(() {
+            _isRecording = true;
+            _recordingPath = path;
+          });
+        }
+      }
+    } catch (e) {
+      print('Recording error: $e');
     }
   }
 
@@ -589,6 +686,13 @@ class _ChatPageState extends State<_ChatPage> {
                 padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
                 child: Row(
                   children: [
+                    IconButton(
+                      icon: Icon(
+                        Icons.add_photo_alternate_outlined,
+                        color: Colors.green[700],
+                      ),
+                      onPressed: () => _pickMedia(false),
+                    ),
                     Expanded(
                       child: Container(
                         decoration: BoxDecoration(
@@ -603,6 +707,7 @@ class _ChatPageState extends State<_ChatPage> {
                         ),
                         child: TextField(
                           controller: _controller,
+                          onChanged: (v) => setState(() {}),
                           decoration: const InputDecoration(
                             hintText: 'Écrire un message...',
                             border: InputBorder.none,
@@ -616,18 +721,44 @@ class _ChatPageState extends State<_ChatPage> {
                       ),
                     ),
                     const SizedBox(width: 8),
-                    GestureDetector(
-                      onTap: _send,
-                      child: CircleAvatar(
-                        backgroundColor: Colors.green[700],
-                        radius: 24,
-                        child: const Icon(
-                          Icons.send,
-                          color: Colors.white,
-                          size: 20,
-                        ),
-                      ),
-                    ),
+                    _isRecording
+                        ? GestureDetector(
+                            onTap: _toggleRecording,
+                            child: CircleAvatar(
+                              backgroundColor: Colors.red,
+                              radius: 24,
+                              child: const Icon(
+                                Icons.stop,
+                                color: Colors.white,
+                                size: 20,
+                              ),
+                            ),
+                          )
+                        : _controller.text.isEmpty
+                            ? GestureDetector(
+                                onTap: _toggleRecording,
+                                child: CircleAvatar(
+                                  backgroundColor: Colors.green[700],
+                                  radius: 24,
+                                  child: const Icon(
+                                    Icons.mic,
+                                    color: Colors.white,
+                                    size: 20,
+                                  ),
+                                ),
+                              )
+                            : GestureDetector(
+                                onTap: _send,
+                                child: CircleAvatar(
+                                  backgroundColor: Colors.green[700],
+                                  radius: 24,
+                                  child: const Icon(
+                                    Icons.send,
+                                    color: Colors.white,
+                                    size: 20,
+                                  ),
+                                ),
+                              ),
                   ],
                 ),
               ),
@@ -673,13 +804,34 @@ class _Bubble extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.end,
           mainAxisSize: MainAxisSize.min,
           children: [
-            Text(
-              msg.text,
-              style: TextStyle(
-                color: msg.isMe ? Colors.white : Colors.black87,
-                fontSize: 14,
+            if (msg.mediaType == 'image' && msg.mediaUrl != null)
+              ClipRRect(
+                borderRadius: BorderRadius.circular(8),
+                child: Image.network(
+                  msg.mediaUrl!.startsWith('http') 
+                      ? msg.mediaUrl! 
+                      : '${ApiConfig.mediaBaseUrl}${msg.mediaUrl}',
+                  fit: BoxFit.cover,
+                ),
               ),
-            ),
+            if (msg.mediaType == 'audio' && msg.mediaUrl != null)
+              _AudioPlayerWidget(
+                url: msg.mediaUrl!.startsWith('http') 
+                    ? msg.mediaUrl! 
+                    : '${ApiConfig.mediaBaseUrl}${msg.mediaUrl}',
+                isMe: msg.isMe,
+              ),
+            if (msg.text.isNotEmpty)
+              Padding(
+                padding: EdgeInsets.only(top: msg.mediaUrl != null ? 8 : 0),
+                child: Text(
+                  msg.text,
+                  style: TextStyle(
+                    color: msg.isMe ? Colors.white : Colors.black87,
+                    fontSize: 14,
+                  ),
+                ),
+              ),
             const SizedBox(height: 3),
             Text(
               msg.time,
@@ -692,5 +844,112 @@ class _Bubble extends StatelessWidget {
         ),
       ),
     );
+  }
+}
+
+class _AudioPlayerWidget extends StatefulWidget {
+  final String url;
+  final bool isMe;
+  const _AudioPlayerWidget({required this.url, required this.isMe});
+
+  @override
+  State<_AudioPlayerWidget> createState() => _AudioPlayerWidgetState();
+}
+
+class _AudioPlayerWidgetState extends State<_AudioPlayerWidget> {
+  final AudioPlayer _player = AudioPlayer();
+  bool _isPlaying = false;
+  Duration _duration = Duration.zero;
+  Duration _position = Duration.zero;
+
+  @override
+  void initState() {
+    super.initState();
+    _player.onDurationChanged.listen((d) {
+      if (mounted) setState(() => _duration = d);
+    });
+    _player.onPositionChanged.listen((p) {
+      if (mounted) setState(() => _position = p);
+    });
+    _player.onPlayerComplete.listen((_) {
+      if (mounted) setState(() => _isPlaying = false);
+    });
+  }
+
+  @override
+  void dispose() {
+    _player.dispose();
+    super.dispose();
+  }
+
+  void _togglePlay() async {
+    if (_isPlaying) {
+      await _player.pause();
+    } else {
+      await _player.play(UrlSource(widget.url));
+    }
+    if (mounted) setState(() => _isPlaying = !_isPlaying);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: 200,
+      padding: const EdgeInsets.symmetric(vertical: 4),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          GestureDetector(
+            onTap: _togglePlay,
+            child: Icon(
+              _isPlaying ? Icons.pause_circle_filled : Icons.play_circle_filled,
+              color: widget.isMe ? Colors.white : Colors.green[700],
+              size: 32,
+            ),
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                SliderTheme(
+                  data: SliderTheme.of(context).copyWith(
+                    thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 6),
+                    overlayShape: const RoundSliderOverlayShape(overlayRadius: 12),
+                    trackHeight: 2,
+                  ),
+                  child: Slider(
+                    value: _position.inSeconds.toDouble(),
+                    max: _duration.inSeconds.toDouble() > 0 
+                        ? _duration.inSeconds.toDouble() 
+                        : 1.0,
+                    activeColor: widget.isMe ? Colors.white : Colors.green[700],
+                    inactiveColor: widget.isMe ? Colors.white30 : Colors.grey[300],
+                    onChanged: (v) => _player.seek(Duration(seconds: v.toInt())),
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 8),
+                  child: Text(
+                    _formatDuration(_position),
+                    style: TextStyle(
+                      fontSize: 9,
+                      color: widget.isMe ? Colors.white70 : Colors.grey[600],
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  String _formatDuration(Duration d) {
+    String twoDigits(int n) => n.toString().padLeft(2, "0");
+    String minutes = twoDigits(d.inMinutes.remainder(60));
+    String seconds = twoDigits(d.inSeconds.remainder(60));
+    return "$minutes:$seconds";
   }
 }

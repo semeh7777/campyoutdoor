@@ -9,8 +9,11 @@ CREATE TABLE IF NOT EXISTS users (
   email VARCHAR(100) UNIQUE NOT NULL,
   password_hash VARCHAR(255) NOT NULL,
   telephone VARCHAR(20),
-  role ENUM('admin', 'user') DEFAULT 'user',
+  role ENUM('admin', 'user', 'guide_camping', 'guide_sortie') DEFAULT 'user',
   status ENUM('Actif', 'Inactif', 'Suspendu') DEFAULT 'Actif',
+  site_id INT, -- For guides
+  sortie_id INT, -- For guides
+  fcm_token VARCHAR(255),
   created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
 
@@ -24,6 +27,7 @@ CREATE TABLE IF NOT EXISTS sites (
   capacite INT NOT NULL,
   prix_nuit DECIMAL(8, 2) NOT NULL,
   equipements JSON,
+  images JSON,
   status ENUM('Actif', 'Maintenance', 'Fermé') DEFAULT 'Actif',
   created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
@@ -49,11 +53,24 @@ CREATE TABLE IF NOT EXISTS messages (
   id INT AUTO_INCREMENT PRIMARY KEY,
   expediteur_id INT NOT NULL,
   destinataire_id INT, -- NULL if group message
-  sortie_id INT, -- NULL if direct message
+  sortie_id INT, -- NULL if direct or site message
+  site_id INT, -- NULL if direct or sortie message
   contenu TEXT NOT NULL,
   created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
   FOREIGN KEY (expediteur_id) REFERENCES users(id) ON DELETE CASCADE,
   FOREIGN KEY (destinataire_id) REFERENCES users(id) ON DELETE CASCADE,
+  FOREIGN KEY (sortie_id) REFERENCES sorties(id) ON DELETE CASCADE,
+  FOREIGN KEY (site_id) REFERENCES sites(id) ON DELETE CASCADE
+);
+
+-- Programme Table
+CREATE TABLE IF NOT EXISTS programme (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  sortie_id INT NOT NULL,
+  heure TIME NOT NULL,
+  activite VARCHAR(255) NOT NULL,
+  description TEXT,
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
   FOREIGN KEY (sortie_id) REFERENCES sorties(id) ON DELETE CASCADE
 );
 
@@ -67,12 +84,12 @@ INSERT INTO users (nom, email, password_hash, telephone, role, status) VALUES
 -- password is: user123
 
 -- Sites
-INSERT INTO sites (nom, localisation, description, rating, capacite, prix_nuit, equipements, status) VALUES
-('Parc National Ichkeul', 'Bizerte, Tunisie', 'Un site naturel classé UNESCO', 4.8, 150, 25.0, '["Eau potable", "WiFi", "Restaurant"]', 'Actif'),
-('Jebel Zaghouan', 'Zaghouan, Tunisie', 'Randonnée au sommet avec vue panoramique', 4.5, 100, 20.0, '["Eau potable", "Toilettes", "Parking"]', 'Actif'),
-('Plage de Sidi Ali El Mekki', 'Ghar el Melh, Tunisie', 'Plage sauvage avec lagon turquoise', 4.7, 200, 30.0, '["Douches", "Restaurant", "Boutique"]', 'Actif'),
-('Forêt de Ain Snoussi', 'Jendouba, Tunisie', 'Forêt de chênes lièges idéale en famille', 4.3, 120, 18.0, '["Pique-nique", "Sentiers", "Toilettes"]', 'Maintenance'),
-('Désert de Douz', 'Kébili, Tunisie', 'Expérience unique sous les étoiles du Sahara', 4.9, 300, 35.0, '["Eau potable", "WiFi", "Guides"]', 'Actif');
+INSERT INTO sites (nom, localisation, description, rating, capacite, prix_nuit, equipements, images, status) VALUES
+('Parc National Ichkeul', 'Bizerte, Tunisie', 'Un site naturel classé UNESCO', 4.8, 150, 25.0, '["Eau potable", "WiFi", "Restaurant"]', '["https://img.freepik.com/photos-gratuite/paysage-lac-montagne-calme_23-2151624452.jpg"]', 'Actif'),
+('Jebel Zaghouan', 'Zaghouan, Tunisie', 'Randonnée au sommet avec vue panoramique', 4.5, 100, 20.0, '["Eau potable", "Toilettes", "Parking"]', '["https://img.freepik.com/photos-gratuite/paysage-lac-montagne-calme_23-2151624467.jpg"]', 'Actif'),
+('Plage de Sidi Ali El Mekki', 'Ghar el Melh, Tunisie', 'Plage sauvage avec lagon turquoise', 4.7, 200, 30.0, '["Douches", "Restaurant", "Boutique"]', '["https://img.freepik.com/photos-gratuite/paysage-lac-montagne-calme_23-2151624513.jpg"]', 'Actif'),
+('Forêt de Ain Snoussi', 'Jendouba, Tunisie', 'Forêt de chênes lièges idéale en famille', 4.3, 120, 18.0, '["Pique-nique", "Sentiers", "Toilettes"]', '["https://img.freepik.com/photos-gratuite/foret-mysterieuse-brume-matinale_23-2151121085.jpg"]', 'Maintenance'),
+('Désert de Douz', 'Kébili, Tunisie', 'Expérience unique sous les étoiles du Sahara', 4.9, 300, 35.0, '["Eau potable", "WiFi", "Guides"]', '["https://img.freepik.com/photos-gratuite/dunes-sable-desert-sous-ciel-bleu_23-2151034567.jpg"]', 'Actif');
 
 -- Sorties
 INSERT INTO sorties (titre, organisateur_id, localisation, date_sortie, heure, participants, max_participants, status, description) VALUES
@@ -82,40 +99,6 @@ INSERT INTO sorties (titre, organisateur_id, localisation, date_sortie, heure, p
 ('Forêt Ain Snoussi', 4, 'Jendouba', '2026-03-01', '09:00:00', 18, 18, 'ongoing', 'Exploration de la forêt de chênes lièges, observation de la faune locale et pique-nique dans la nature.'),
 ('Randonnée Ichkeul', 1, 'Bizerte', '2026-02-12', '07:30:00', 10, 10, 'finished', 'Visite du parc national d''Ichkeul, observation des oiseaux migrateurs et tour du lac en kayak.'),
 ('Gorges de Selja', 6, 'Gafsa', '2026-01-20', '10:00:00', 6, 12, 'cancelled', 'Exploration des gorges spectaculaires et voyage sur le train historique. Annulée en raison des conditions météorologiques.');
-
--- Photos Table
-CREATE TABLE IF NOT EXISTS photos (
-  id INT AUTO_INCREMENT PRIMARY KEY,
-  user_id INT NOT NULL,
-  url VARCHAR(255) NOT NULL,
-  caption VARCHAR(255),
-  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-  FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
-);
-
--- Friends Table
-CREATE TABLE IF NOT EXISTS friends (
-  id INT AUTO_INCREMENT PRIMARY KEY,
-  user_id INT NOT NULL,
-  friend_id INT NOT NULL,
-  status ENUM('pending','accepted','blocked') DEFAULT 'pending',
-  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-  FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
-  FOREIGN KEY (friend_id) REFERENCES users(id) ON DELETE CASCADE
-);
-
--- Seed sample photos for users
-INSERT INTO photos (user_id, url, caption) VALUES
-(1, 'https://example.com/photos/1.jpg', 'Vue du sommet'),
-(1, 'https://example.com/photos/2.jpg', 'Lever du soleil'),
-(2, 'https://example.com/photos/3.jpg', 'Campement plage'),
-(2, 'https://example.com/photos/4.jpg', 'Dune Sahara');
-
--- Seed sample friends relationships
-INSERT INTO friends (user_id, friend_id, status) VALUES
-(1, 2, 'accepted'),
-(1, 3, 'accepted'),
-(2, 3, 'pending');
 
 -- Messages
 INSERT INTO messages (expediteur_id, destinataire_id, sortie_id, contenu) VALUES

@@ -13,218 +13,166 @@ class Register extends StatefulWidget {
 
 class _RegisterState extends State<Register> {
   final _formKey = GlobalKey<FormState>();
-  final TextEditingController _nameCtrl = TextEditingController();
-  final TextEditingController _emailCtrl = TextEditingController();
-  final TextEditingController _passwordCtrl = TextEditingController();
-  final TextEditingController _confirmPasswordCtrl = TextEditingController();
-
-  bool _obscurePassword = true;
-  bool _obscureConfirm = true;
-  bool _isLoading = false;
-
-  // ─── Singleton controller ────────────────────────────────────────────────
-  final _auth = AuthController.instance;
+  final TextEditingController controllerName = TextEditingController();
+  final TextEditingController controllerEmail = TextEditingController();
+  final TextEditingController controllerPassword = TextEditingController();
+  final TextEditingController controllerConfirmPassword =
+      TextEditingController();
+  bool obscurePassword = true;
+  bool obscureConfirmPassword = true;
+  bool isLoading = false;
 
   @override
   void dispose() {
-    _nameCtrl.dispose();
-    _emailCtrl.dispose();
-    _passwordCtrl.dispose();
-    _confirmPasswordCtrl.dispose();
+    controllerName.dispose();
+    controllerEmail.dispose();
+    controllerPassword.dispose();
+    controllerConfirmPassword.dispose();
     super.dispose();
   }
 
-  Future<void> _register() async {
+  Future<void> _handleRegister() async {
     if (!_formKey.currentState!.validate()) return;
-    setState(() => _isLoading = true);
 
-    final success = await _auth.register(
-      _nameCtrl.text,
-      _emailCtrl.text,
-      _passwordCtrl.text,
-    );
+    setState(() => isLoading = true);
 
-    if (!mounted) return;
-    setState(() => _isLoading = false);
+    try {
+      final success = await AuthController.instance.register({
+        'name': controllerName.text.trim(),
+        'email': controllerEmail.text.trim(),
+        'password': controllerPassword.text,
+      });
 
-    if (success) {
-      AppUtils.showSnackBar(context, 'Inscription réussie. Connectez-vous !');
-      Navigator.pop(context);
-    } else {
-      AppUtils.showSnackBar(context, "Échec de l'inscription", isError: true);
+      if (success && mounted) {
+        AppUtils.showSnackBar(context, "Inscription réussie. Connectez-vous !");
+        Navigator.pop(context);
+      } else if (mounted) {
+        AppUtils.showSnackBar(context, "Échec de l'inscription", isError: true);
+      }
+    } catch (e) {
+      if (mounted) AppUtils.showSnackBar(context, "Erreur: $e", isError: true);
+    } finally {
+      if (mounted) setState(() => isLoading = false);
     }
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Colors.white,
-      body: SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.symmetric(horizontal: 25),
-          child: Column(
-            children: [
-              const SizedBox(height: 40),
-
-              // ─── Logo ─────────────────────────────────────────────────────
-              const Icon(Icons.forest, size: 100, color: Color(0xFF27BA65)),
-              const SizedBox(height: 20),
-
-              const Text(
-                'Créer un compte',
-                style: TextStyle(
-                  color: Color(0xFF0F172A),
-                  fontSize: 26,
-                  fontWeight: FontWeight.bold,
-                  fontFamily: 'Inter',
+      body: SingleChildScrollView(
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 25.0),
+          child: Form(
+            key: _formKey,
+            child: Column(
+              children: [
+                const SizedBox(height: 60),
+                const Icon(Icons.forest, size: 80, color: Color(0xFF27BA65)),
+                const SizedBox(height: 15),
+                const Text(
+                  "Créer un compte",
+                  style: TextStyle(
+                    color: Color(0xFF0F172A),
+                    fontSize: 26,
+                    fontWeight: FontWeight.bold,
+                  ),
                 ),
-              ),
-              const SizedBox(height: 8),
-              const Text(
-                'Inscrivez-vous pour continuer',
-                style: TextStyle(
-                  color: Color(0xFF64748B),
-                  fontSize: 16,
-                  fontFamily: 'Inter',
+                const SizedBox(height: 8),
+                const Text(
+                  "Inscrivez-vous pour continuer",
+                  style: TextStyle(color: Color(0xFF64748B), fontSize: 16),
                 ),
-              ),
-
-              const SizedBox(height: 36),
-
-              // ─── Form ─────────────────────────────────────────────────────
-              Form(
-                key: _formKey,
-                child: Column(
+                const SizedBox(height: 30),
+                AppTextField(
+                  label: "Nom complet",
+                  hintText: "Votre nom",
+                  controller: controllerName,
+                  prefixIcon: Icons.person,
+                  validator: (v) =>
+                      v == null || v.isEmpty ? "Nom obligatoire" : null,
+                ),
+                const SizedBox(height: 20),
+                AppTextField(
+                  label: "Adresse email",
+                  hintText: "exemple@gmail.com",
+                  controller: controllerEmail,
+                  prefixIcon: Icons.email,
+                  keyboardType: TextInputType.emailAddress,
+                  validator: (v) {
+                    if (v == null || v.isEmpty) return "Email obligatoire";
+                    if (!AppUtils.isValidEmail(v)) return "Email invalide";
+                    return null;
+                  },
+                ),
+                const SizedBox(height: 20),
+                AppTextField(
+                  label: "Mot de passe",
+                  hintText: "••••••••",
+                  controller: controllerPassword,
+                  obscureText: obscurePassword,
+                  prefixIcon: Icons.lock,
+                  suffixIcon: IconButton(
+                    icon: Icon(
+                      obscurePassword ? Icons.visibility_off : Icons.visibility,
+                      color: const Color(0xFF9CA3AF),
+                    ),
+                    onPressed: () =>
+                        setState(() => obscurePassword = !obscurePassword),
+                  ),
+                  validator: (v) =>
+                      v == null || v.length < 6 ? "Min 6 caractères" : null,
+                ),
+                const SizedBox(height: 20),
+                AppTextField(
+                  label: "Confirmer mot de passe",
+                  hintText: "••••••••",
+                  controller: controllerConfirmPassword,
+                  obscureText: obscureConfirmPassword,
+                  prefixIcon: Icons.lock,
+                  suffixIcon: IconButton(
+                    icon: Icon(
+                      obscureConfirmPassword
+                          ? Icons.visibility_off
+                          : Icons.visibility,
+                      color: const Color(0xFF9CA3AF),
+                    ),
+                    onPressed: () => setState(
+                      () => obscureConfirmPassword = !obscureConfirmPassword,
+                    ),
+                  ),
+                  validator: (v) => v != controllerPassword.text
+                      ? "Mots de passe différents"
+                      : null,
+                ),
+                const SizedBox(height: 35),
+                AppPrimaryButton(
+                  text: "S'inscrire",
+                  isLoading: isLoading,
+                  onPressed: _handleRegister,
+                ),
+                const SizedBox(height: 25),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    // Nom
-                    AppTextField(
-                      controller: _nameCtrl,
-                      label: 'Nom complet',
-                      hintText: 'Votre nom',
-                      prefixIcon: Icons.person,
-                      validator: (value) =>
-                          value == null || value.trim().isEmpty
-                          ? 'Nom obligatoire'
-                          : null,
+                    const Text(
+                      "Déjà un compte ? ",
+                      style: TextStyle(color: Color(0xFF64748B)),
                     ),
-
-                    const SizedBox(height: 20),
-
-                    // Email
-                    AppTextField(
-                      controller: _emailCtrl,
-                      label: 'Adresse email',
-                      hintText: 'exemple@gmail.com',
-                      prefixIcon: Icons.email,
-                      keyboardType: TextInputType.emailAddress,
-                      validator: (value) {
-                        if (value == null || value.trim().isEmpty) {
-                          return 'Email vide';
-                        }
-                        if (!AppUtils.isValidEmail(value)) {
-                          return 'Entrez un email correct';
-                        }
-                        return null;
-                      },
-                    ),
-
-                    const SizedBox(height: 20),
-
-                    // Mot de passe
-                    AppTextField(
-                      controller: _passwordCtrl,
-                      label: 'Mot de passe',
-                      hintText: '••••••••',
-                      prefixIcon: Icons.lock,
-                      obscureText: _obscurePassword,
-                      suffixIcon: IconButton(
-                        icon: Icon(
-                          _obscurePassword
-                              ? Icons.visibility_off
-                              : Icons.visibility,
-                          color: const Color(0xFF9CA3AF),
-                        ),
-                        onPressed: () => setState(
-                          () => _obscurePassword = !_obscurePassword,
+                    TextButton(
+                      onPressed: () => Navigator.pop(context),
+                      child: const Text(
+                        "Se connecter",
+                        style: TextStyle(
+                          color: Color(0xFF27BA65),
+                          fontWeight: FontWeight.bold,
                         ),
                       ),
-                      validator: (value) {
-                        if (value == null || value.length < 6) {
-                          return 'Minimum 6 caractères';
-                        }
-                        return null;
-                      },
                     ),
-
-                    const SizedBox(height: 20),
-
-                    // Confirmer mot de passe
-                    AppTextField(
-                      controller: _confirmPasswordCtrl,
-                      label: 'Confirmer mot de passe',
-                      hintText: '••••••••',
-                      prefixIcon: Icons.lock_outline,
-                      obscureText: _obscureConfirm,
-                      suffixIcon: IconButton(
-                        icon: Icon(
-                          _obscureConfirm
-                              ? Icons.visibility_off
-                              : Icons.visibility,
-                          color: const Color(0xFF9CA3AF),
-                        ),
-                        onPressed: () =>
-                            setState(() => _obscureConfirm = !_obscureConfirm),
-                      ),
-                      validator: (value) {
-                        if (value != _passwordCtrl.text) {
-                          return 'Les mots de passe ne correspondent pas';
-                        }
-                        return null;
-                      },
-                    ),
-
-                    const SizedBox(height: 30),
-
-                    // Bouton inscription
-                    AppPrimaryButton(
-                      label: "S'inscrire",
-                      isLoading: _isLoading,
-                      onPressed: _register,
-                    ),
-
-                    const SizedBox(height: 20),
-
-                    // Lien connexion
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        const Text(
-                          'Déjà un compte ? ',
-                          style: TextStyle(
-                            color: Color(0xFF64748B),
-                            fontSize: 14,
-                            fontFamily: 'Inter',
-                          ),
-                        ),
-                        TextButton(
-                          onPressed: () => Navigator.pop(context),
-                          child: const Text(
-                            'Se connecter',
-                            style: TextStyle(
-                              color: Color(0xFF27BA65),
-                              fontWeight: FontWeight.bold,
-                              fontFamily: 'Inter',
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-
-                    const SizedBox(height: 20),
                   ],
                 ),
-              ),
-            ],
+                const SizedBox(height: 20),
+              ],
+            ),
           ),
         ),
       ),

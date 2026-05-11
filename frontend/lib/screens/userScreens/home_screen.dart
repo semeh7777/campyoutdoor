@@ -1,8 +1,15 @@
-﻿import 'package:flutter/material.dart';
+import 'package:flutter/material.dart';
 import 'package:pfe_app/screens/userScreens/explore_page.dart';
+import 'package:pfe_app/screens/userScreens/sites.dart';
 import 'package:pfe_app/screens/userScreens/sorties.dart';
-import 'package:pfe_app/main.dart';
-import 'package:shared_preferences/shared_preferences.dart';
+import 'package:pfe_app/screens/userScreens/messages.dart';
+import 'package:pfe_app/screens/userScreens/create_outing_page.dart';
+import 'package:pfe_app/screens/userScreens/ai_chat_page.dart';
+import 'package:pfe_app/screens/userScreens/materiels_list_screen.dart';
+import 'package:pfe_app/services/api_service.dart';
+import 'dart:convert';
+import 'package:pfe_app/services/auth_service.dart';
+import 'package:pfe_app/screens/profile/profile.dart'; // Pour themeModeNotifier
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -30,35 +37,61 @@ class _HomeTabState extends State<HomeTab> with TickerProviderStateMixin {
   late AnimationController _cardsController;
   late Animation<double> _bannerAnimation;
   late Animation<double> _cardsAnimation;
+  String userName = '';
+  List<CampingSite> _popularSites = [];
+  List<Sortie> _popularSorties = [];
+  bool _isDataLoading = true;
 
-  void _openInfoPage({
-    required IconData icon,
-    required String title,
-    required String subtitle,
-    required String details,
-    String? primaryActionLabel,
-    IconData? primaryActionIcon,
-    WidgetBuilder? primaryActionBuilder,
-  }) {
-    Navigator.push(
-      context,
-      MaterialPageRoute(
-        builder: (_) => _InfoDetailsPage(
-          icon: icon,
-          title: title,
-          subtitle: subtitle,
-          details: details,
-          primaryActionLabel: primaryActionLabel,
-          primaryActionIcon: primaryActionIcon,
-          primaryActionBuilder: primaryActionBuilder,
-        ),
-      ),
-    );
+  Future<void> _loadUser() async {
+    final user = await AuthService.getCurrentUser();
+    if (mounted) {
+      setState(() {
+        userName = user['name'] ?? '';
+      });
+    }
+  }
+
+  Future<void> _fetchData() async {
+    if (!mounted) return;
+    setState(() => _isDataLoading = true);
+    
+    try {
+      final sitesRes = await ApiService.get('/sites');
+      final sortiesRes = await ApiService.get('/sorties');
+
+      if (mounted) {
+        setState(() {
+          if (sitesRes.statusCode == 200) {
+            final List<dynamic> sitesData = jsonDecode(sitesRes.body);
+            _popularSites = sitesData
+                .map((json) => CampingSite.fromJson(json))
+                .toList();
+            _popularSites.sort((a, b) => b.rating.compareTo(a.rating));
+            _popularSites = _popularSites.take(5).toList();
+          }
+
+          if (sortiesRes.statusCode == 200) {
+            final List<dynamic> sortiesData = jsonDecode(sortiesRes.body);
+            _popularSorties = sortiesData
+                .map((json) => Sortie.fromJson(json))
+                .toList();
+            _popularSorties.sort((a, b) => b.participants.compareTo(a.participants));
+            _popularSorties = _popularSorties.take(5).toList();
+          }
+          _isDataLoading = false;
+        });
+      }
+    } catch (e) {
+      debugPrint('Error fetching home data: $e');
+      if (mounted) setState(() => _isDataLoading = false);
+    }
   }
 
   @override
   void initState() {
     super.initState();
+    _loadUser();
+    _fetchData();
     _bannerController = AnimationController(
       duration: const Duration(milliseconds: 800),
       vsync: this,
@@ -106,12 +139,24 @@ class _HomeTabState extends State<HomeTab> with TickerProviderStateMixin {
 
     return Scaffold(
       backgroundColor: Theme.of(context).scaffoldBackgroundColor,
-      body: SafeArea(
-        child: SingleChildScrollView(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              // ─── Hero Banner animé ───────────────────────────────────────
+      body: Container(
+        decoration: BoxDecoration(
+          gradient: LinearGradient(
+            colors: Theme.of(context).brightness == Brightness.light
+                ? [
+                    const Color.fromARGB(255, 168, 215, 172),
+                    const Color.fromARGB(255, 255, 255, 255),
+                  ]
+                : [const Color(0xFF1B5E20), const Color(0xFF121212)],
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+          ),
+        ),
+        child: SafeArea(
+          child: SingleChildScrollView(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
               FadeTransition(
                 opacity: _bannerAnimation,
                 child: SlideTransition(
@@ -138,48 +183,48 @@ class _HomeTabState extends State<HomeTab> with TickerProviderStateMixin {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
-                            Row(
-                              children: [
-                                const Icon(Icons.wb_sunny_rounded,
-                                    color: Colors.amber, size: 22),
-                                const SizedBox(width: 8),
-                                Text(
-                                  'Campy Outdoor 🏕️',
-                                  style: Theme.of(context)
-                                      .textTheme
-                                      .headlineSmall
-                                      ?.copyWith(
-                                        color: const Color.fromARGB(
-                                            255, 232, 226, 226),
-                                        fontWeight: FontWeight.bold,
-                                        letterSpacing: 0.5,
-                                      ),
-                                ),
-                              ],
+                            const Icon(Icons.wb_sunny_rounded,
+                                color: Colors.amber, size: 22),
+                            const SizedBox(width: 8),
+                            Text(
+                              'Campy Outdoor 🏕️',
+                              style: Theme.of(context)
+                                  .textTheme
+                                  .headlineSmall
+                                  ?.copyWith(
+                                    color: const Color.fromARGB(
+                                        255, 232, 226, 226),
+                                    fontWeight: FontWeight.bold,
+                                    letterSpacing: 0.5,
+                                  ),
                             ),
-                            IconButton(
-                              icon: Icon(
-                                themeNotifier.value == ThemeMode.dark
-                                    ? Icons.light_mode_rounded
-                                    : Icons.dark_mode_rounded,
-                                color: Colors.white70,
-                                size: 24,
-                              ),
-                              onPressed: () async {
-                                final isDark = themeNotifier.value == ThemeMode.dark;
-                                themeNotifier.value = isDark ? ThemeMode.light : ThemeMode.dark;
-                                final prefs = await SharedPreferences.getInstance();
-                                await prefs.setBool('darkMode', !isDark);
+                            const Spacer(),
+                            ValueListenableBuilder<ThemeMode>(
+                              valueListenable: themeModeNotifier,
+                              builder: (context, mode, _) {
+                                return IconButton(
+                                  icon: Icon(
+                                    mode == ThemeMode.dark
+                                        ? Icons.light_mode_rounded
+                                        : Icons.dark_mode_rounded,
+                                    color: Colors.white,
+                                  ),
+                                  onPressed: () {
+                                    themeModeNotifier.value =
+                                        mode == ThemeMode.dark
+                                            ? ThemeMode.light
+                                            : ThemeMode.dark;
+                                  },
+                                );
                               },
                             ),
                           ],
                         ),
                         const SizedBox(height: 10),
-                        const Text(
-                          'Bienvenue ! 👋 Explorez des sites, organisez\ndes sorties et partagez vos aventures.',
-                          style: TextStyle(
+                        Text(
+                          'Bienvenue ${userName.isNotEmpty ? userName : ""} ! 👋 Explorez des sites, organisez\ndes sorties et partagez vos aventures.',
+                          style: const TextStyle(
                             color: Colors.white70,
                             fontSize: 14,
                             height: 1.5,
@@ -191,20 +236,18 @@ class _HomeTabState extends State<HomeTab> with TickerProviderStateMixin {
                 ),
               ),
 
-              // ─── Section title ─────────────────────────────────────────
-              const Padding(
-                padding: EdgeInsets.fromLTRB(20, 28, 20, 14),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 28, 20, 14),
                 child: Text(
                   'Actions rapides',
                   style: TextStyle(
                     fontSize: 18,
                     fontWeight: FontWeight.bold,
-                    color: Color(0xFF1A1A1A),
+                    color: Theme.of(context).brightness == Brightness.light ? const Color(0xFF1A1A1A) : Colors.white,
                   ),
                 ),
               ),
 
-              // ─── Action cards grid animées ───────────────────────────────
               FadeTransition(
                 opacity: _cardsAnimation,
                 child: SlideTransition(
@@ -231,7 +274,6 @@ class _HomeTabState extends State<HomeTab> with TickerProviderStateMixin {
                             MaterialPageRoute(builder: (_) => const ExplorerPage()),
                           ),
                         ),
-
                         _ActionCard(
                           icon: Icons.add_circle_rounded,
                           title: 'Créer une sortie',
@@ -246,15 +288,15 @@ class _HomeTabState extends State<HomeTab> with TickerProviderStateMixin {
                           ),
                         ),
                         _ActionCard(
-                          icon: Icons.event_rounded,
-                          title: 'Mes sorties',
+                          icon: Icons.outdoor_grill_rounded,
+                          title: 'Matériels',
                           gradientColors: const [
-                            Color(0xFF283593),
-                            Color(0xFF5C6BC0)
+                            Color(0xFF1B5E20),
+                            Color(0xFF4CAF50)
                           ],
                           onTap: () => Navigator.push(
                             context,
-                            MaterialPageRoute(builder: (_) => const Sorties()),
+                            MaterialPageRoute(builder: (_) => const MaterielsListScreen()),
                           ),
                         ),
                         _ActionCard(
@@ -276,85 +318,173 @@ class _HomeTabState extends State<HomeTab> with TickerProviderStateMixin {
                 ),
               ),
               const SizedBox(height: 24),
-              // ─── Section infos / suggestions ───────────────────────────────
-              const Padding(
-                padding: EdgeInsets.fromLTRB(20, 0, 20, 10),
-                child: Text(
-                  'Pour vous',
-                  style: TextStyle(
-                    fontSize: 18,
-                    fontWeight: FontWeight.bold,
-                    color: Color(0xFF1A1A1A),
-                  ),
-                ),
-              ),
-              SizedBox(
-                height: 140,
-                child: ListView(
-                  scrollDirection: Axis.horizontal,
-                  padding: const EdgeInsets.symmetric(horizontal: 16),
+              
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 0, 20, 10),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    _InfoCardSmall(
-                      icon: Icons.terrain_rounded,
-                      title: 'Nouveaux spots',
-                      subtitle: 'Découvrez des lieux\nà proximité.',
-                      onTap: () => _openInfoPage(
-                        icon: Icons.terrain_rounded,
-                        title: 'Nouveaux spots',
-                        subtitle: 'Découvrez des lieux à proximité.',
-                        details:
-                            'Retrouvez les derniers sites ajoutés autour de vous.\n\n'
-                            '• Consultez les photos et l’accès\n'
-                            '• Vérifiez les services disponibles\n'
-                            '• Enregistrez vos favoris',
-                        primaryActionLabel: 'Explorer',
-                        primaryActionIcon: Icons.map_rounded,
-                        primaryActionBuilder: (_) => const ExplorerPage(),
-                      ),
-                    ),
-                    SizedBox(width: 12),
-                    _InfoCardSmall(
-                      icon: Icons.star_rounded,
-                      title: 'Sorties populaires',
-                      subtitle: 'Inspirez-vous des\naventures des autres.',
-                      onTap: () => _openInfoPage(
-                        icon: Icons.star_rounded,
-                        title: 'Sorties populaires',
-                        subtitle: 'Inspirez-vous des aventures des autres.',
-                        details:
-                            'Explorez les sorties les plus appréciées de la communauté.\n\n'
-                            '• Voir les itinéraires\n'
-                            '• Lire les avis\n'
-                            '• Rejoindre ou planifier la vôtre',
-                        primaryActionLabel: 'Voir les sorties',
-                        primaryActionIcon: Icons.event_rounded,
-                        primaryActionBuilder: (_) => const Sorties(),
-                      ),
-                    ),
-                    SizedBox(width: 12),
-                    _InfoCardSmall(
-                      icon: Icons.lightbulb_rounded,
-                      title: 'Conseils camping',
-                      subtitle: 'Préparez votre sortie\ncomme un pro.',
-                      onTap: () => _openInfoPage(
-                        icon: Icons.lightbulb_rounded,
-                        title: 'Conseils camping',
-                        subtitle: 'Préparez votre sortie comme un pro.',
-                        details:
-                            'Des recommandations simples pour mieux organiser vos aventures.\n\n'
-                            '• Checklist matériel\n'
-                            '• Sécurité et météo\n'
-                            '• Bonnes pratiques en nature',
-                        primaryActionLabel: 'Ouvrir l’assistant IA',
-                        primaryActionIcon: Icons.smart_toy_rounded,
-                        primaryActionBuilder: (_) => const AiChatPage(),
+                    Text(
+                      'Sites populaires',
+                      style: TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.bold,
+                        color: Theme.of(context).brightness == Brightness.light ? const Color(0xFF1A1A1A) : Colors.white,
                       ),
                     ),
                   ],
                 ),
               ),
-              const SizedBox(height: 20),
+              _isDataLoading
+                  ? const _LoadingPlaceholder()
+                  : SizedBox(
+                      height: 180,
+                      child: ListView.builder(
+                        scrollDirection: Axis.horizontal,
+                        padding: const EdgeInsets.symmetric(horizontal: 16),
+                        itemCount: _popularSites.length,
+                        itemBuilder: (context, index) => _PopularSiteCard(site: _popularSites[index]),
+                      ),
+                    ),
+
+              const SizedBox(height: 24),
+
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 0, 20, 10),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Text(
+                      'Sorties populaires',
+                      style: TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.bold,
+                        color: Theme.of(context).brightness == Brightness.light ? const Color(0xFF1A1A1A) : Colors.white,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              _isDataLoading
+                  ? const _LoadingPlaceholder()
+                  : SizedBox(
+                      height: 150,
+                      child: ListView.builder(
+                        scrollDirection: Axis.horizontal,
+                        padding: const EdgeInsets.symmetric(horizontal: 16),
+                        itemCount: _popularSorties.length,
+                        itemBuilder: (context, index) => _PopularSortieCard(sortie: _popularSorties[index]),
+                      ),
+                    ),
+              const SizedBox(height: 30),
             ],
+          ),
+        ),
+      ),
+    ),
+    );
+  }
+}
+
+class _PopularSiteCard extends StatelessWidget {
+  final CampingSite site;
+  const _PopularSiteCard({required this.site});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: 220,
+      margin: const EdgeInsets.only(right: 16, bottom: 8),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(22),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withOpacity(0.04),
+            blurRadius: 12,
+            offset: const Offset(0, 4),
+          ),
+        ],
+      ),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(22),
+        child: Material(
+          color: Colors.transparent,
+          child: InkWell(
+            onTap: () {},
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(
+                  child: Stack(
+                    children: [
+                      Container(
+                        width: double.infinity,
+                        color: site.iconColor.withOpacity(0.1),
+                        child: site.images.isNotEmpty
+                            ? Image.network(
+                                site.getFirstImageUrl(),
+                                fit: BoxFit.cover,
+                                errorBuilder: (context, error, stackTrace) => Icon(site.icon, color: site.iconColor, size: 40),
+                              )
+                            : Icon(site.icon, color: site.iconColor, size: 40),
+                      ),
+                      Positioned(
+                        top: 10,
+                        right: 10,
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                          decoration: BoxDecoration(
+                            color: Colors.black54,
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              const Icon(Icons.star, color: Colors.amber, size: 12),
+                              const SizedBox(width: 4),
+                              Text(
+                                '${site.rating}',
+                                style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.bold),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.all(12),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        site.name,
+                        style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      const SizedBox(height: 4),
+                      Row(
+                        children: [
+                          const Icon(Icons.place, size: 10, color: Colors.grey),
+                          const SizedBox(width: 4),
+                          Expanded(
+                            child: Text(
+                              site.location,
+                              style: const TextStyle(color: Colors.grey, fontSize: 10),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
       ),
@@ -362,159 +492,135 @@ class _HomeTabState extends State<HomeTab> with TickerProviderStateMixin {
   }
 }
 
-class _InfoDetailsPage extends StatelessWidget {
-  final IconData icon;
-  final String title;
-  final String subtitle;
-  final String details;
-  final String? primaryActionLabel;
-  final IconData? primaryActionIcon;
-  final WidgetBuilder? primaryActionBuilder;
-
-  const _InfoDetailsPage({
-    required this.icon,
-    required this.title,
-    required this.subtitle,
-    required this.details,
-    this.primaryActionLabel,
-    this.primaryActionIcon,
-    this.primaryActionBuilder,
-  });
+class _PopularSortieCard extends StatelessWidget {
+  final Sortie sortie;
+  const _PopularSortieCard({required this.sortie});
 
   @override
   Widget build(BuildContext context) {
-    final hasPrimaryAction =
-        primaryActionBuilder != null && primaryActionLabel != null;
-
-    return Scaffold(
-      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
-      appBar: AppBar(
-        title: const Text('Informations'),
-        centerTitle: true,
+    final hasImages = sortie.images.isNotEmpty;
+    return Container(
+      width: 200,
+      margin: const EdgeInsets.only(right: 16, bottom: 8),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(20),
+        border: Border(left: BorderSide(color: sortie.color, width: 4)),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withOpacity(0.04),
+            blurRadius: 10,
+            offset: const Offset(0, 4),
+          ),
+        ],
       ),
-      body: SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
-          child: Container(
-            padding: const EdgeInsets.all(16),
-            decoration: BoxDecoration(
-              color: Theme.of(context).cardColor,
-              borderRadius: BorderRadius.circular(22),
-              boxShadow: [
-                BoxShadow(
-                  color: Colors.black.withOpacity(0.06),
-                  blurRadius: 16,
-                  offset: const Offset(0, 6),
-                ),
-              ],
-            ),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(20),
+        child: Material(
+          color: Colors.transparent,
+          child: InkWell(
+            onTap: () {
+               // Detail page navigation could be added here if needed, 
+               // but HomeScreen logic usually handles it via a separate navigator or by passing context.
+               // For now let's just make it look good.
+            },
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Row(
-                  children: [
-                    Container(
-                      width: 48,
-                      height: 48,
-                      decoration: BoxDecoration(
-                        color: const Color(0xFFE8F5E9),
-                        borderRadius: BorderRadius.circular(18),
-                      ),
-                      child: Icon(
-                        icon,
-                        color: const Color(0xFF2E7D32),
-                        size: 28,
+                if (hasImages)
+                  Expanded(
+                    flex: 2,
+                    child: SizedBox(
+                      width: double.infinity,
+                      child: Image.network(
+                        sortie.normalizeUrl(sortie.images[0]),
+                        fit: BoxFit.cover,
+                        errorBuilder: (context, error, stackTrace) => Container(
+                          color: sortie.color.withOpacity(0.1),
+                          child: Icon(sortie.icon, color: sortie.color, size: 24),
+                        ),
                       ),
                     ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
+                  )
+                else
+                  Expanded(
+                    flex: 1,
+                    child: Container(
+                      width: double.infinity,
+                      color: sortie.color.withOpacity(0.1),
+                      child: Icon(sortie.icon, color: sortie.color, size: 24),
+                    ),
+                  ),
+                Padding(
+                  padding: const EdgeInsets.all(10),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
                         children: [
-                          Text(
-                            title,
-                            style: const TextStyle(
-                              fontSize: 18,
-                              fontWeight: FontWeight.w800,
-                              color: Color(0xFF1A1A1A),
-                            ),
-                          ),
-                          const SizedBox(height: 3),
-                          Text(
-                            subtitle,
-                            style: const TextStyle(
-                              fontSize: 13,
-                              color: Color(0xFF616161),
+                          Icon(sortie.icon, size: 14, color: sortie.color),
+                          const SizedBox(width: 6),
+                          Expanded(
+                            child: Text(
+                              sortie.title,
+                              style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
                             ),
                           ),
                         ],
                       ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 14),
-                const Divider(height: 1),
-                const SizedBox(height: 14),
-                Text(
-                  details,
-                  style: const TextStyle(
-                    fontSize: 14,
-                    height: 1.5,
-                    color: Color(0xFF424242),
-                  ),
-                ),
-                const SizedBox(height: 18),
-                SizedBox(
-                  width: double.infinity,
-                  child: ElevatedButton.icon(
-                    onPressed: hasPrimaryAction
-                        ? () => Navigator.push(
-                              context,
-                              MaterialPageRoute(
-                                builder: primaryActionBuilder!,
-                              ),
-                            )
-                        : () => Navigator.pop(context),
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: const Color(0xFF2E7D32),
-                      foregroundColor: Colors.white,
-                      padding: const EdgeInsets.symmetric(vertical: 12),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(14),
+                      const SizedBox(height: 4),
+                      Text(
+                        'Par ${sortie.organizer}',
+                        style: const TextStyle(color: Colors.grey, fontSize: 9),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
                       ),
-                    ),
-                    icon: Icon(
-                      hasPrimaryAction
-                          ? (primaryActionIcon ?? Icons.arrow_forward_rounded)
-                          : Icons.arrow_back_rounded,
-                      size: 18,
-                    ),
-                    label: Text(hasPrimaryAction
-                        ? primaryActionLabel!
-                        : 'Retour'),
+                      const SizedBox(height: 8),
+                      Row(
+                        children: [
+                          Icon(Icons.calendar_today, size: 10, color: Colors.green[700]),
+                          const SizedBox(width: 4),
+                          Text(sortie.date, style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w500)),
+                          const Spacer(),
+                          Text(
+                            '${sortie.participants} pers.',
+                            style: TextStyle(color: Colors.green[800], fontSize: 9, fontWeight: FontWeight.bold),
+                          ),
+                        ],
+                      ),
+                    ],
                   ),
                 ),
-                if (hasPrimaryAction) ...[
-                  const SizedBox(height: 10),
-                  SizedBox(
-                    width: double.infinity,
-                    child: OutlinedButton(
-                      onPressed: () => Navigator.pop(context),
-                      style: OutlinedButton.styleFrom(
-                        foregroundColor: const Color(0xFF2E7D32),
-                        side: const BorderSide(color: Color(0xFF2E7D32)),
-                        padding: const EdgeInsets.symmetric(vertical: 12),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(14),
-                        ),
-                      ),
-                      child: const Text('Fermer'),
-                    ),
-                  ),
-                ],
               ],
             ),
           ),
+        ),
+      ),
+    );
+  }
+}
+
+class _LoadingPlaceholder extends StatelessWidget {
+  const _LoadingPlaceholder();
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      height: 150,
+      child: ListView.builder(
+        scrollDirection: Axis.horizontal,
+        padding: const EdgeInsets.symmetric(horizontal: 16),
+        itemCount: 3,
+        itemBuilder: (_, __) => Container(
+          width: 180,
+          margin: const EdgeInsets.only(right: 16),
+          decoration: BoxDecoration(
+            color: Colors.grey[100],
+            borderRadius: BorderRadius.circular(20),
+          ),
+          child: const Center(child: CircularProgressIndicator(strokeWidth: 2)),
         ),
       ),
     );
@@ -572,175 +678,6 @@ class _ActionCard extends StatelessWidget {
               ),
             ],
           ),
-        ),
-      ),
-    );
-  }
-}
-
-class _InfoCardSmall extends StatelessWidget {
-  final IconData icon;
-  final String title;
-  final String subtitle;
-  final VoidCallback onTap;
-
-  const _InfoCardSmall({
-    required this.icon,
-    required this.title,
-    required this.subtitle,
-    required this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(18),
-        child: Ink(
-          width: 190,
-          decoration: BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.circular(18),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withOpacity(0.06),
-                blurRadius: 12,
-                offset: const Offset(0, 4),
-              ),
-            ],
-          ),
-          padding: const EdgeInsets.all(14),
-          child: Row(
-            children: [
-              Container(
-                width: 40,
-                height: 40,
-                decoration: BoxDecoration(
-                  color: const Color(0xFFE8F5E9),
-                  borderRadius: BorderRadius.circular(14),
-                ),
-                child: Icon(
-                  icon,
-                  color: const Color(0xFF2E7D32),
-                  size: 24,
-                ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      title,
-                      style: const TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w600,
-                        color: Color(0xFF1A1A1A),
-                      ),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      subtitle,
-                      style: const TextStyle(
-                        fontSize: 11,
-                        color: Color(0xFF616161),
-                        height: 1.3,
-                      ),
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class CampingSitesTab extends StatelessWidget {
-  const CampingSitesTab({super.key});
-
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('Sites de Camping'),
-      ),
-      body: Center(
-        child: ElevatedButton(
-          onPressed: () => Navigator.pushNamed(context, '/camping-sites'),
-          child: const Text('Voir la carte des sites'),
-        ),
-      ),
-    );
-  }
-}
-
-class OutingsTab extends StatelessWidget {
-  const OutingsTab({super.key});
-
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('Sorties'),
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.add),
-            onPressed: () => Navigator.pushNamed(context, '/create-outing'),
-          ),
-        ],
-      ),
-      body: Center(
-        child: ElevatedButton(
-          onPressed: () => Navigator.pushNamed(context, '/outings'),
-          child: const Text('Voir toutes les sorties'),
-        ),
-      ),
-    );
-  }
-}
-
-class ChatTab extends StatelessWidget {
-  const ChatTab({super.key});
-
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('Messages'),
-      ),
-      body: Center(
-        child: ElevatedButton(
-          onPressed: () => Navigator.pushNamed(context, '/chats'),
-          child: const Text('Voir les conversations'),
-        ),
-      ),
-    );
-  }
-}
-
-class ProfileTab extends StatelessWidget {
-  const ProfileTab({super.key});
-
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('Profil'),
-      ),
-      body: Center(
-        child: ElevatedButton(
-          onPressed: () => Navigator.pushNamed(context, '/profile'),
-          child: const Text('Voir le profil'),
         ),
       ),
     );

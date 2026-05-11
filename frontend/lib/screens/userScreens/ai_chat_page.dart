@@ -1,0 +1,508 @@
+import 'dart:convert';
+import 'package:flutter/material.dart';
+import 'package:pfe_app/services/api_service.dart';
+import 'package:pfe_app/services/auth_service.dart';
+import 'package:speech_to_text/speech_to_text.dart' as stt;
+import 'package:flutter_tts/flutter_tts.dart';
+import 'package:permission_handler/permission_handler.dart';
+import 'package:pfe_app/screens/userScreens/create_outing_page.dart';
+import 'package:pfe_app/screens/userScreens/sites.dart';
+import 'package:pfe_app/screens/userScreens/sorties.dart';
+
+class _IAMessage {
+  final String text;
+  final bool isUser;
+  final String time;
+  _IAMessage({required this.text, required this.isUser, required this.time});
+}
+
+class AiChatPage extends StatefulWidget {
+  const AiChatPage({super.key});
+
+  @override
+  State<AiChatPage> createState() => _AiChatPageState();
+}
+
+class _AiChatPageState extends State<AiChatPage> {
+  final TextEditingController _ctrl = TextEditingController();
+  final ScrollController _scroll = ScrollController();
+  final List<_IAMessage> _messages = [];
+  final List<Map<String, dynamic>> _history = []; // History in standard role/content format
+  
+  bool _isTyping = false;
+  bool _isListening = false;
+  late stt.SpeechToText _speech;
+  late FlutterTts _flutterTts;
+  String _userId = '';
+
+  @override
+  void initState() {
+    super.initState();
+    _initAI();
+    _initSpeech();
+    _initTts();
+    _loadUser();
+    
+    // Add initial greeting
+    _addMessage(
+      'Bonjour ! Je suis votre assistant IA Campy Outdoor. 🏕️\n\nJe peux vous aider à :\n• Trouver des sites de camping près de chez vous\n• Planifier et créer vos sorties outdoor automatiquement\n• Suggérer le matériel nécessaire\n• Répondre à toutes vos questions camping !\n\nQue souhaitez-vous faire ?',
+      false,
+      addToHistory: false,
+    );
+  }
+
+  void _loadUser() async {
+    final user = await AuthService.getCurrentUser();
+    setState(() {
+      _userId = user['id'] ?? '1';
+    });
+  }
+
+  void _initAI() {
+    // History can be pre-filled with a system instruction if needed on backend
+  }
+
+  void _initSpeech() async {
+    _speech = stt.SpeechToText();
+  }
+
+  void _initTts() {
+    _flutterTts = FlutterTts();
+    _flutterTts.setLanguage("fr-FR");
+    _flutterTts.setPitch(1.0);
+    _flutterTts.setSpeechRate(0.5);
+  }
+
+  void _speak(String text) async {
+    await _flutterTts.speak(text);
+  }
+
+  void _stopSpeaking() async {
+    await _flutterTts.stop();
+  }
+
+  void _listen() async {
+    if (!_isListening) {
+      PermissionStatus status = await Permission.microphone.request();
+      if (status.isGranted) {
+        bool available = await _speech.initialize(
+          onStatus: (val) {
+            if (val == 'done' || val == 'notListening') {
+              setState(() => _isListening = false);
+            }
+          },
+          onError: (val) => print('STT Error: $val'),
+        );
+        if (available) {
+          setState(() => _isListening = true);
+          _speech.listen(
+            onResult: (val) => setState(() {
+              _ctrl.text = val.recognizedWords;
+            }),
+          );
+        }
+      } else {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Permission micro refusée')),
+        );
+      }
+    } else {
+      setState(() => _isListening = false);
+      _speech.stop();
+    }
+  }
+
+  void _addMessage(String text, bool isUser, {bool addToHistory = true}) {
+    final now = TimeOfDay.now();
+    final timeStr =
+        '${now.hour.toString().padLeft(2, '0')}:${now.minute.toString().padLeft(2, '0')}';
+
+    setState(() {
+      _messages.add(_IAMessage(text: text, isUser: isUser, time: timeStr));
+      if (addToHistory) {
+        _history.add({
+          "role": isUser ? "user" : "assistant",
+          "content": text
+        });
+      }
+    });
+    _scrollDown();
+  }
+
+  Future<void> _send([String? override]) async {
+    final text = override ?? _ctrl.text.trim();
+    if (text.isEmpty) return;
+
+    _addMessage(text, true);
+    _ctrl.clear();
+    
+    setState(() => _isTyping = true);
+    _scrollDown();
+
+    try {
+      final response = await ApiService.post('/chatbot', {
+        'message': text,
+        'history': _history.sublist(0, _history.length - 1), // History excluding last added user message
+        'userId': _userId,
+      });
+
+      final data = jsonDecode(response.body);
+      
+      if (mounted) {
+        setState(() => _isTyping = false);
+        if (data['response'] != null) {
+          _addMessage(data['response'], false);
+          
+          // Handle tool-based navigation or actions
+          if (data['toolUsed'] == 'navigate_to') {
+            _handleNavigation(data['toolArgs']['page']);
+          }
+        } else {
+          _addMessage("Désolé, je rencontre des difficultés techniques.", false);
+        }
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() => _isTyping = false);
+        _addMessage("Erreur de connexion au serveur IA.", false);
+      }
+    }
+    _scrollDown();
+  }
+
+  void _handleNavigation(String page) {
+    Widget? target;
+    switch (page) {
+      case 'sites': target = const Sites(); break;
+      case 'sorties': target = const Sorties(); break;
+      case 'create_sortie': target = const CreateOutingPage(); break;
+      default: return;
+    }
+    
+    Future.delayed(const Duration(milliseconds: 1500), () {
+      if (mounted) {
+        Navigator.push(context, MaterialPageRoute(builder: (_) => target!));
+      }
+    });
+  }
+
+  void _scrollDown() {
+    Future.delayed(const Duration(milliseconds: 100), () {
+      if (_scroll.hasClients) {
+        _scroll.animateTo(
+          _scroll.position.maxScrollExtent,
+          duration: const Duration(milliseconds: 300),
+          curve: Curves.easeOut,
+        );
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    _ctrl.dispose();
+    _scroll.dispose();
+    _flutterTts.stop();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: Colors.green[700],
+      body: Container(
+        decoration: BoxDecoration(
+          gradient: LinearGradient(
+            colors: [
+              Colors.green[200]!,
+              Colors.green[400]!,
+              Colors.green[600]!,
+              Colors.green[800]!,
+            ],
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+          ),
+        ),
+        child: SafeArea(
+          child: Column(
+            children: [
+              // Header
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+                child: Row(
+                  children: [
+                    IconButton(
+                      icon: const Icon(Icons.arrow_back_ios_new, color: Colors.white),
+                      onPressed: () => Navigator.pop(context),
+                    ),
+                    const CircleAvatar(
+                      backgroundColor: Colors.white24,
+                      child: Icon(Icons.smart_toy, color: Colors.white),
+                    ),
+                    const SizedBox(width: 12),
+                    const Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Assistant Smart IA',
+                            style: TextStyle(
+                              color: Colors.white,
+                              fontSize: 18,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                          Text(
+                            'Campy Outdoor • En ligne',
+                            style: TextStyle(color: Colors.white70, fontSize: 11),
+                          ),
+                        ],
+                      ),
+                    ),
+                    IconButton(
+                      icon: const Icon(Icons.volume_off, color: Colors.white70),
+                      onPressed: _stopSpeaking,
+                    ),
+                  ],
+                ),
+              ),
+
+              // Messages list
+              Expanded(
+                child: Container(
+                  decoration: const BoxDecoration(
+                    color: Color(0xFFF8FAF8),
+                    borderRadius: BorderRadius.only(
+                      topLeft: Radius.circular(32),
+                      topRight: Radius.circular(32),
+                    ),
+                  ),
+                  child: ClipRRect(
+                    borderRadius: const BorderRadius.only(
+                      topLeft: Radius.circular(32),
+                      topRight: Radius.circular(32),
+                    ),
+                    child: Column(
+                      children: [
+                        Expanded(
+                          child: ListView.builder(
+                            controller: _scroll,
+                            padding: const EdgeInsets.fromLTRB(16, 20, 16, 20),
+                            itemCount: _messages.length + (_isTyping ? 1 : 0),
+                            itemBuilder: (context, i) {
+                              if (_isTyping && i == _messages.length) {
+                                return _TypingIndicator();
+                              }
+                              return _IaBubble(
+                                msg: _messages[i],
+                                onSpeak: () => _speak(_messages[i].text),
+                              );
+                            },
+                          ),
+                        ),
+
+                        // Input
+                        Container(
+                          padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+                          decoration: BoxDecoration(
+                            color: Colors.white,
+                            boxShadow: [
+                              BoxShadow(
+                                color: Colors.black.withOpacity(0.05),
+                                blurRadius: 10,
+                                offset: const Offset(0, -2),
+                              ),
+                            ],
+                          ),
+                          child: Row(
+                            children: [
+                              GestureDetector(
+                                onTap: _listen,
+                                child: CircleAvatar(
+                                  backgroundColor: _isListening ? Colors.red : Colors.green[50],
+                                  child: Icon(
+                                    _isListening ? Icons.mic : Icons.mic_none,
+                                    color: _isListening ? Colors.white : Colors.green[700],
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: TextField(
+                                  controller: _ctrl,
+                                  decoration: InputDecoration(
+                                    hintText: _isListening ? 'Écoute...' : 'Posez une question...',
+                                    border: InputBorder.none,
+                                    hintStyle: TextStyle(color: Colors.grey[400]),
+                                  ),
+                                  onSubmitted: (_) => _send(),
+                                ),
+                              ),
+                              IconButton(
+                                icon: Icon(Icons.send_rounded, color: Colors.green[700]),
+                                onPressed: _send,
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _IaBubble extends StatelessWidget {
+  final _IAMessage msg;
+  final VoidCallback onSpeak;
+  const _IaBubble({required this.msg, required this.onSpeak});
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: Column(
+        crossAxisAlignment: msg.isUser ? CrossAxisAlignment.end : CrossAxisAlignment.start,
+        children: [
+          Row(
+            mainAxisAlignment: msg.isUser ? MainAxisAlignment.end : MainAxisAlignment.start,
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              if (!msg.isUser) ...[
+                const CircleAvatar(
+                  radius: 14,
+                  backgroundColor: Colors.green,
+                  child: Icon(Icons.smart_toy, color: Colors.white, size: 14),
+                ),
+                const SizedBox(width: 8),
+              ],
+              Flexible(
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                  decoration: BoxDecoration(
+                    color: msg.isUser ? Colors.green[600] : Colors.white,
+                    borderRadius: BorderRadius.only(
+                      topLeft: const Radius.circular(20),
+                      topRight: const Radius.circular(20),
+                      bottomLeft: Radius.circular(msg.isUser ? 20 : 4),
+                      bottomRight: Radius.circular(msg.isUser ? 4 : 20),
+                    ),
+                    boxShadow: [
+                      BoxShadow(
+                        color: Colors.black.withOpacity(0.04),
+                        blurRadius: 10,
+                        offset: const Offset(0, 4),
+                      ),
+                    ],
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        msg.text,
+                        style: TextStyle(
+                          color: msg.isUser ? Colors.white : Colors.black87,
+                          fontSize: 14,
+                          height: 1.4,
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          if (!msg.isUser)
+                            IconButton(
+                              icon: const Icon(Icons.volume_up, size: 14, color: Colors.grey),
+                              onPressed: onSpeak,
+                              constraints: const BoxConstraints(),
+                              padding: EdgeInsets.zero,
+                            ),
+                          const Spacer(),
+                          Text(
+                            msg.time,
+                            style: TextStyle(
+                              color: msg.isUser ? Colors.white70 : Colors.grey[500],
+                              fontSize: 10,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              if (msg.isUser) ...[
+                const SizedBox(width: 8),
+                const CircleAvatar(
+                  radius: 14,
+                  backgroundColor: Colors.blueGrey,
+                  child: Icon(Icons.person, color: Colors.white, size: 14),
+                ),
+              ],
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _TypingIndicator extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    return Align(
+      alignment: Alignment.centerLeft,
+      child: Container(
+        margin: const EdgeInsets.only(bottom: 12),
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(20),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: List.generate(3, (i) => _Dot(delay: i * 200)),
+        ),
+      ),
+    );
+  }
+}
+
+class _Dot extends StatefulWidget {
+  final int delay;
+  const _Dot({required this.delay});
+  @override
+  State<_Dot> createState() => _DotState();
+}
+
+class _DotState extends State<_Dot> with SingleTickerProviderStateMixin {
+  late AnimationController _ctrl;
+  late Animation<double> _anim;
+  @override
+  void initState() {
+    super.initState();
+    _ctrl = AnimationController(vsync: this, duration: const Duration(milliseconds: 600))..repeat(reverse: true);
+    _anim = Tween<double>(begin: 0, end: -5).animate(CurvedAnimation(parent: _ctrl, curve: Curves.easeInOut));
+  }
+  @override
+  void dispose() { _ctrl.dispose(); super.dispose(); }
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedBuilder(
+      animation: _anim,
+      builder: (_, __) => Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 2),
+        child: Transform.translate(
+          offset: Offset(0, _anim.value),
+          child: Container(width: 6, height: 6, decoration: const BoxDecoration(color: Colors.green, shape: BoxShape.circle)),
+        ),
+      ),
+    );
+  }
+}

@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "924361942368",
+    "project_id": "pfe-app-168a0",
+    "storage_bucket": "pfe-app-168a0.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:924361942368:android:268d2b9f6b1fb3caee2a05",
+        "android_client_info": {
+          "package_name": "com.example.pfe_app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAtPylxCTGaBsdQqE4eBlTySAlz6FvaA20"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

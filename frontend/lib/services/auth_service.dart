@@ -1,17 +1,18 @@
-﻿import 'dart:convert';
+import 'dart:convert';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:pfe_app/services/api_service.dart';
+import 'api_service.dart';
 
 class AuthService {
-  static Future<bool> login(String email, String password) async {
+  static Future<Map<String, dynamic>> login(String email, String password) async {
     try {
       final response = await ApiService.post('/auth/login', {
         'email': email,
         'password': password,
       });
 
+      final data = jsonDecode(response.body);
+
       if (response.statusCode == 200) {
-        final data = jsonDecode(response.body);
         final prefs = await SharedPreferences.getInstance();
         
         await prefs.setString('auth_token', data['token']);
@@ -20,12 +21,24 @@ class AuthService {
         await prefs.setString('user_email', data['user']['email']);
         await prefs.setString('user_role', data['user']['role']);
         
-        return true;
+        if (data['user']['site_id'] != null) {
+          await prefs.setString('assigned_site_id', data['user']['site_id'].toString());
+        } else {
+          await prefs.remove('assigned_site_id');
+        }
+        
+        if (data['user']['sortie_id'] != null) {
+          await prefs.setString('assigned_sortie_id', data['user']['sortie_id'].toString());
+        } else {
+          await prefs.remove('assigned_sortie_id');
+        }
+        
+        return {'success': true};
       }
-      return false;
+      return {'success': false, 'message': data['message'] ?? "Email ou mot de passe invalide"};
     } catch (e) {
       print('Login error: $e');
-      return false;
+      return {'success': false, 'message': "Impossible de se connecter au serveur"};
     }
   }
 
@@ -54,6 +67,8 @@ class AuthService {
     await prefs.remove('user_name');
     await prefs.remove('user_email');
     await prefs.remove('user_role');
+    await prefs.remove('assigned_site_id');
+    await prefs.remove('assigned_sortie_id');
   }
 
   static Future<Map<String, String?>> getCurrentUser() async {
@@ -63,6 +78,8 @@ class AuthService {
       'name': prefs.getString('user_name'),
       'email': prefs.getString('user_email'),
       'role': prefs.getString('user_role'),
+      'site_id': prefs.getString('assigned_site_id'),
+      'sortie_id': prefs.getString('assigned_sortie_id'),
     };
   }
 

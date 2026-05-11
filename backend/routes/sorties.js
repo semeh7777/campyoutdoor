@@ -1,73 +1,56 @@
-// Importer Express
 const express = require('express');
-// Créer un routeur Express
 const router = express.Router();
-// Importer la connexion à la base de données
 const pool = require('../db');
 
-// Route GET pour obtenir toutes les sorties avec les détails de l'organisateur
 // @route   GET /api/sorties
 // @desc    Get all outings with organizer details
 router.get('/', async (req, res) => {
     try {
-        // Requête pour sélectionner toutes les sorties avec jointure
         const query = `
-      SELECT s.*, u.nom as organisateur_nom 
+      SELECT s.*, u.nom as organisateur_nom,
+             (SELECT COUNT(*) FROM sortie_participants sp WHERE sp.sortie_id = s.id) AS participants
       FROM sorties s 
       JOIN users u ON s.organisateur_id = u.id 
       ORDER BY s.date_sortie DESC
     `;
-        // Exécuter la requête
         const [sorties] = await pool.query(query);
-        // Retourner les sorties en JSON
         res.json(sorties);
     } catch (err) {
-        // Log de l'erreur
         console.error(err);
-        // Réponse d'erreur serveur
         res.status(500).send('Erreur serveur');
     }
 });
 
-// Route GET pour obtenir une sortie par ID
 // @route   GET /api/sorties/:id
 // @desc    Get sortie by ID
 router.get('/:id', async (req, res) => {
     try {
-        // Requête pour sélectionner la sortie par ID avec jointure
         const query = `
-      SELECT s.*, u.nom as organisateur_nom 
+      SELECT s.*, u.nom as organisateur_nom,
+             (SELECT COUNT(*) FROM sortie_participants sp WHERE sp.sortie_id = s.id) AS participants
       FROM sorties s 
       JOIN users u ON s.organisateur_id = u.id 
       WHERE s.id = ?
     `;
-        // Exécuter la requête avec le paramètre ID
         const [sorties] = await pool.query(query, [req.params.id]);
-        // Vérifier si la sortie existe
         if (sorties.length === 0) return res.status(404).json({ message: 'Sortie non trouvée' });
-        // Retourner la sortie
         res.json(sorties[0]);
     } catch (err) {
-        // Log de l'erreur
         console.error(err);
-        // Réponse d'erreur serveur
         res.status(500).send('Erreur serveur');
     }
 });
 
-// Route POST pour créer une nouvelle sortie
 // @route   POST /api/sorties
 // @desc    Create a new sortie
 router.post('/', async (req, res) => {
     try {
-        // Extraire les données du corps
-        const { titre, organisateur_id, localisation, date_sortie, heure, participants, max_participants, status, description } = req.body;
-        // Insérer la nouvelle sortie
+        const { titre, organisateur_id, localisation, date_sortie, heure, participants, max_participants, status, description, prix } = req.body;
         const [result] = await pool.query(
-            'INSERT INTO sorties (titre, organisateur_id, localisation, date_sortie, heure, participants, max_participants, status, description) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
-            [titre, organisateur_id, localisation, date_sortie, heure, participants || 1, max_participants, status || 'upcoming', description]
+            'INSERT INTO sorties (titre, organisateur_id, localisation, date_sortie, heure, participants, max_participants, status, description, prix) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+            [titre, organisateur_id, localisation, date_sortie, heure, participants || 1, max_participants, status || 'upcoming', description, prix || 0.0]
         );
-        res.status(201).json({ id: result.insertId, titre, organisateur_id, localisation, date_sortie, heure, participants, max_participants, status, description });
+        res.status(201).json({ id: result.insertId, titre, organisateur_id, localisation, date_sortie, heure, participants, max_participants, status, description, prix: prix || 0.0 });
     } catch (err) {
         console.error(err);
         res.status(500).send('Erreur serveur');
@@ -78,12 +61,12 @@ router.post('/', async (req, res) => {
 // @desc    Update a sortie
 router.put('/:id', async (req, res) => {
     try {
-        const { titre, organisateur_id, localisation, date_sortie, heure, participants, max_participants, status, description } = req.body;
+        const { titre, organisateur_id, localisation, date_sortie, heure, participants, max_participants, status, description, prix } = req.body;
         await pool.query(
-            'UPDATE sorties SET titre = ?, organisateur_id = ?, localisation = ?, date_sortie = ?, heure = ?, participants = ?, max_participants = ?, status = ?, description = ? WHERE id = ?',
-            [titre, organisateur_id, localisation, date_sortie, heure, participants, max_participants, status, description, req.params.id]
+            'UPDATE sorties SET titre = ?, organisateur_id = ?, localisation = ?, date_sortie = ?, heure = ?, participants = ?, max_participants = ?, status = ?, description = ?, prix = ? WHERE id = ?',
+            [titre, organisateur_id, localisation, date_sortie, heure, participants, max_participants, status, description, prix, req.params.id]
         );
-        res.json({ id: req.params.id, titre, organisateur_id, localisation, date_sortie, heure, participants, max_participants, status, description });
+        res.json({ id: req.params.id, titre, organisateur_id, localisation, date_sortie, heure, participants, max_participants, status, description, prix });
     } catch (err) {
         console.error(err);
         res.status(500).send('Erreur serveur');
@@ -96,6 +79,72 @@ router.delete('/:id', async (req, res) => {
     try {
         await pool.query('DELETE FROM sorties WHERE id = ?', [req.params.id]);
         res.json({ message: 'Sortie supprimée' });
+    } catch (err) {
+        console.error(err);
+        res.status(500).send('Erreur serveur');
+    }
+});
+
+// @route   POST /api/sorties/:id/join
+// @desc    Join a sortie
+router.post('/:id/join', async (req, res) => {
+    try {
+        const { user_id } = req.body;
+        if (!user_id) return res.status(400).json({ message: 'User ID requis' });
+
+        // Check if already joined
+        const [existing] = await pool.query('SELECT * FROM sortie_participants WHERE sortie_id = ? AND user_id = ?', [req.params.id, user_id]);
+        if (existing.length > 0) return res.status(400).json({ message: 'Vous avez déjà rejoint cette sortie' });
+
+        // Check capacity
+        const [[sortie]] = await pool.query('SELECT max_participants, (SELECT COUNT(*) FROM sortie_participants WHERE sortie_id = ?) AS current_count FROM sorties WHERE id = ?', [req.params.id, req.params.id]);
+        if (sortie && sortie.current_count >= sortie.max_participants) {
+            return res.status(400).json({ message: 'La sortie est complète' });
+        }
+
+        // Insert participation record only (count is computed dynamically)
+        await pool.query('INSERT INTO sortie_participants (sortie_id, user_id) VALUES (?, ?)', [req.params.id, user_id]);
+
+        res.json({ message: 'Sortie rejointe' });
+    } catch (err) {
+        console.error(err);
+        res.status(500).send('Erreur serveur');
+    }
+});
+
+// @route   GET /api/sorties/guide/:guide_id/participants
+// @desc    Get all participants for outings belonging to a specific guide
+router.get('/guide/:guide_id/participants', async (req, res) => {
+    try {
+        const query = `
+      SELECT u.id, u.nom, u.email, u.telephone, s.titre as sortie_titre, s.id as sortie_id
+      FROM sortie_participants sp
+      JOIN users u ON sp.user_id = u.id
+      JOIN sorties s ON sp.sortie_id = s.id
+      JOIN users guide ON (s.organisateur_id = guide.id OR guide.sortie_id = s.id)
+      WHERE guide.id = ?
+    `;
+        const [participants] = await pool.query(query, [req.params.guide_id]);
+        res.json(participants);
+    } catch (err) {
+        console.error(err);
+        res.status(500).send('Erreur serveur');
+    }
+});
+
+// @route   GET /api/sorties/participants/all
+// @desc    Get all outing participants (Admin)
+router.get('/participants/all', async (req, res) => {
+    try {
+        const query = `
+      SELECT sp.id, u.nom as user_nom, u.email, u.telephone, s.titre as sortie_titre, s.id as sortie_id, sp.created_at
+      FROM sortie_participants sp
+      JOIN users u ON sp.user_id = u.id
+      JOIN sorties s ON sp.sortie_id = s.id
+      ORDER BY sp.created_at DESC
+    `;
+        const [participants] = await pool.query(query);
+        res.json(participants);
     } catch (err) {
         console.error(err);
         res.status(500).send('Erreur serveur');

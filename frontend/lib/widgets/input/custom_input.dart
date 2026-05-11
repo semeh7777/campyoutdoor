@@ -1,33 +1,27 @@
 import 'package:flutter/material.dart';
-import 'package:pfe_app/core/theme/app_theme.dart';
 
-/// Champ de texte personnalisé avec style cohérent.
 class AppTextField extends StatelessWidget {
-  final TextEditingController controller;
   final String label;
-  final String? hintText;
+  final String hintText;
+  final TextEditingController controller;
+  final String? Function(String?)? validator;
   final IconData? prefixIcon;
   final Widget? suffixIcon;
   final bool obscureText;
-  final String? Function(String?)? validator;
   final TextInputType keyboardType;
-  final int maxLines;
-  final bool enabled;
-  final void Function(String)? onChanged;
+  final int? maxLines;
 
   const AppTextField({
     super.key,
-    required this.controller,
     required this.label,
-    this.hintText,
+    required this.hintText,
+    required this.controller,
+    this.validator,
     this.prefixIcon,
     this.suffixIcon,
     this.obscureText = false,
-    this.validator,
     this.keyboardType = TextInputType.text,
     this.maxLines = 1,
-    this.enabled = true,
-    this.onChanged,
   });
 
   @override
@@ -38,50 +32,42 @@ class AppTextField extends StatelessWidget {
         Text(
           label,
           style: const TextStyle(
-            color: AppTheme.textDark,
+            color: Color(0xFF0F172A),
             fontSize: 14,
-            fontWeight: FontWeight.w500,
-            fontFamily: 'Inter',
+            fontWeight: FontWeight.w400,
           ),
         ),
         const SizedBox(height: 8),
         TextFormField(
           controller: controller,
-          obscureText: obscureText,
           validator: validator,
+          obscureText: obscureText,
           keyboardType: keyboardType,
-          maxLines: obscureText ? 1 : maxLines,
-          enabled: enabled,
-          onChanged: onChanged,
-          style: const TextStyle(fontFamily: 'Inter'),
+          maxLines: maxLines,
           decoration: InputDecoration(
             hintText: hintText,
-            hintStyle: const TextStyle(
-              color: AppTheme.textLight,
-              fontSize: 14,
-              fontFamily: 'Inter',
-            ),
+            hintStyle: const TextStyle(color: Color(0xFF9CA3AF), fontSize: 14),
             prefixIcon: prefixIcon != null
-                ? Icon(prefixIcon, color: AppTheme.primaryGreen)
+                ? Icon(prefixIcon, color: const Color(0xFF27BA65))
                 : null,
             suffixIcon: suffixIcon,
+            filled: true,
+            fillColor: Colors.white,
             border: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(AppTheme.radiusLarge),
+              borderRadius: BorderRadius.circular(17),
+              borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
             ),
             enabledBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(AppTheme.radiusLarge),
-              borderSide: const BorderSide(color: Color(0xFF858282), width: 2),
+              borderRadius: BorderRadius.circular(17),
+              borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
             ),
             focusedBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(AppTheme.radiusLarge),
-              borderSide: const BorderSide(
-                color: AppTheme.primaryGreen,
-                width: 2,
-              ),
+              borderRadius: BorderRadius.circular(17),
+              borderSide: const BorderSide(color: Color(0xFF27BA65), width: 2),
             ),
             errorBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(AppTheme.radiusLarge),
-              borderSide: const BorderSide(color: Colors.red, width: 2),
+              borderRadius: BorderRadius.circular(17),
+              borderSide: const BorderSide(color: Colors.red),
             ),
           ),
         ),
@@ -90,53 +76,26 @@ class AppTextField extends StatelessWidget {
   }
 }
 
-/// Champ de recherche stylisé.
 class AppSearchField extends StatelessWidget {
-  final TextEditingController controller;
   final String hintText;
-  final void Function(String)? onChanged;
-  final VoidCallback? onClear;
+  final ValueChanged<String>? onChanged;
 
-  const AppSearchField({
-    super.key,
-    required this.controller,
-    this.hintText = 'Rechercher...',
-    this.onChanged,
-    this.onClear,
-  });
+  const AppSearchField({super.key, required this.hintText, this.onChanged});
 
   @override
   Widget build(BuildContext context) {
     return TextField(
-      controller: controller,
       onChanged: onChanged,
-      style: const TextStyle(fontFamily: 'Inter'),
       decoration: InputDecoration(
         hintText: hintText,
-        hintStyle: const TextStyle(
-          color: AppTheme.textLight,
-          fontFamily: 'Inter',
-        ),
-        prefixIcon: const Icon(Icons.search, color: AppTheme.primaryGreen),
-        suffixIcon: controller.text.isNotEmpty
-            ? IconButton(
-                icon: const Icon(Icons.clear, color: AppTheme.textLight),
-                onPressed: () {
-                  controller.clear();
-                  onClear?.call();
-                },
-              )
-            : null,
+        prefixIcon: const Icon(Icons.search, color: Color(0xFF64748B)),
         filled: true,
-        fillColor: Colors.grey.shade100,
+        fillColor: const Color(0xFFF1F5F9),
         border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(AppTheme.radiusXL),
+          borderRadius: BorderRadius.circular(12),
           borderSide: BorderSide.none,
         ),
-        contentPadding: const EdgeInsets.symmetric(
-          horizontal: 16,
-          vertical: 12,
-        ),
+        contentPadding: const EdgeInsets.symmetric(vertical: 0),
       ),
     );
   }

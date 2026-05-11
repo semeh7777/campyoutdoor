@@ -1,84 +1,76 @@
-/// Modèle site de camping de l'application Campy Outdoors.
+import 'dart:convert';
+
 class SiteModel {
   final int id;
   final String nom;
   final String? description;
   final String? localisation;
-  final double? latitude;
-  final double? longitude;
-  final String? image;
   final String? capacite;
   final String? prix;
-  final DateTime? createdAt;
+  final List<String> tags;
+  final List<String> images;
 
-  const SiteModel({
+  SiteModel({
     required this.id,
     required this.nom,
     this.description,
     this.localisation,
-    this.latitude,
-    this.longitude,
-    this.image,
     this.capacite,
     this.prix,
-    this.createdAt,
+    this.tags = const [],
+    this.images = const [],
   });
 
-  /// Créer un SiteModel depuis un JSON de l'API
   factory SiteModel.fromJson(Map<String, dynamic> json) {
+    // Parse tags (equipements)
+    List<String> tags = [];
+    if (json['equipements'] != null) {
+      if (json['equipements'] is String) {
+        try {
+          final decoded = jsonDecode(json['equipements']);
+          if (decoded is List) {
+            tags = decoded.map((e) => e.toString()).toList();
+          }
+        } catch (_) {
+          tags = [json['equipements'].toString()];
+        }
+      } else if (json['equipements'] is List) {
+        tags = (json['equipements'] as List).map((e) => e.toString()).toList();
+      }
+    }
+
+    // Parse images
+    List<String> images = [];
+    if (json['images'] != null) {
+      if (json['images'] is String) {
+        try {
+          final decoded = jsonDecode(json['images']);
+          if (decoded is List) {
+            images = decoded.map((e) => e.toString()).toList();
+          }
+        } catch (_) {
+          images = json['images']
+              .toString()
+              .split(',')
+              .map((e) => e.trim())
+              .where((e) => e.isNotEmpty)
+              .toList();
+        }
+      } else if (json['images'] is List) {
+        images = (json['images'] as List).map((e) => e.toString()).toList();
+      }
+    }
+
     return SiteModel(
-      id: json['id'] as int,
-      nom: json['nom'] as String,
+      id: json['id'] as int? ?? 0,
+      nom: json['nom'] as String? ?? '',
       description: json['description'] as String?,
       localisation: json['localisation'] as String?,
-      latitude: (json['latitude'] as num?)?.toDouble(),
-      longitude: (json['longitude'] as num?)?.toDouble(),
-      image: json['image'] as String?,
       capacite: json['capacite']?.toString(),
-      prix: json['prix']?.toString(),
-      createdAt: json['created_at'] != null
-          ? DateTime.tryParse(json['created_at'])
-          : null,
+      prix: json['prix_nuit']?.toString(),
+      tags: tags,
+      images: images,
     );
   }
-
-  /// Convertit le modèle en JSON
-  Map<String, dynamic> toJson() => {
-    'id': id,
-    'nom': nom,
-    if (description != null) 'description': description,
-    if (localisation != null) 'localisation': localisation,
-    if (latitude != null) 'latitude': latitude,
-    if (longitude != null) 'longitude': longitude,
-    if (image != null) 'image': image,
-    if (capacite != null) 'capacite': capacite,
-    if (prix != null) 'prix': prix,
-  };
-
-  SiteModel copyWith({
-    int? id,
-    String? nom,
-    String? description,
-    String? localisation,
-    double? latitude,
-    double? longitude,
-    String? image,
-    String? capacite,
-    String? prix,
-  }) {
-    return SiteModel(
-      id: id ?? this.id,
-      nom: nom ?? this.nom,
-      description: description ?? this.description,
-      localisation: localisation ?? this.localisation,
-      latitude: latitude ?? this.latitude,
-      longitude: longitude ?? this.longitude,
-      image: image ?? this.image,
-      capacite: capacite ?? this.capacite,
-      prix: prix ?? this.prix,
-    );
-  }
-
-  @override
-  String toString() => 'SiteModel(id: $id, nom: $nom)';
 }
+
