@@ -100,3 +100,8 @@ class AppSearchField extends StatelessWidget {
     );
   }
 }
+
+
+
+
+// hedhi fiha les champs de texte personnalisés mta3 lapp, ken 7ab tbadl chi haja mta3 les champs de texte, badlha houni w bech ykoun effect 3la kol les fichiers li yesta3mlouha. Fiha zeda AppSearchField li hiya text field khusus lil search, fiha styling mta3ha w prefix icon ta3 search.

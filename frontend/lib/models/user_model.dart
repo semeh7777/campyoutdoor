@@ -29,3 +29,6 @@ class UserModel {
     );
   }
 }
+
+
+// class hedhi fiha les models mta3 user, ken 7ab tbadl chi haja mta3 lapp, badlha houni w bech ykoun effect 3la kol les fichiers li yesta3mlouha.

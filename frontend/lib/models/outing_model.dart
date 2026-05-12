@@ -19,7 +19,7 @@ class OutingModel {
     this.statut,
   });
 
-  factory OutingModel.fromJson(Map<String, dynamic> json) {
+  factory OutingModel.fromJson(Map<String, dynamic> json) { //factory bech nconvertiw data mta3 api lobjet OutingModel, ken fama chi champ mawjoud fi json w mawjoud fi OutingModel, nconvertiwha, w ken fama champ mawjoud fi json w mawjoudch fi OutingModel, nignorewha, w ken fama champ mawjoudch fi json w mawjoud fi OutingModel, n3tiwh valeur par defaut.
     return OutingModel(
       id: json['id'] as int? ?? 0,
       titre: json['titre'] as String? ?? '',
@@ -32,3 +32,5 @@ class OutingModel {
     );
   }
 }
+
+// class hedhi fiha les models mta3 outing, ken 7ab tbadl chi haja mta3 lapp, badlha houni w bech ykoun effect 3la kol les fichiers li yesta3mlouha.

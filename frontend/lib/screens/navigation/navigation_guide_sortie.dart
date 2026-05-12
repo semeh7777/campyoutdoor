@@ -15,10 +15,10 @@ class NavigationGuideSortie extends StatefulWidget {
 class _NavigationGuideSortieState extends State<NavigationGuideSortie> {
   int _selectedIndex = 0;
 
-  final List<Widget> _pages = [
+  final List<Widget> _pages = [ // Liste des pages pour le guide de sortie
     const HomeTabGuideSortie(),
-    const Sorties(onlyAssigned: false),
-    const Sorties(onlyAssigned: true),
+    const Sorties(onlyAssigned: false), //onlyAssigned false ya3ni les sorties lkol
+    const Sorties(onlyAssigned: true), // onlyAssigned true ya3ni les sorties li lguide m3ayen fihom
     const ParticipantsListScreen(),
     const Profile(),
   ];
@@ -26,12 +26,12 @@ class _NavigationGuideSortieState extends State<NavigationGuideSortie> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      extendBody: true, 
+      extendBody: true, //bech ykoun lbody warra navigation bar
       body: _pages[_selectedIndex],
       bottomNavigationBar: CurvedNavigationBar(
-        index: _selectedIndex,
+        index: _selectedIndex, //index mta3 page li a7na fiha taw
         height: 60.0,
-        items: const <Widget>[
+        items: const <Widget>[ //icons mta3 navigation bar
           Icon(Icons.home, size: 30, color: Colors.white),
           Icon(Icons.explore_rounded, size: 30, color: Colors.white), // All outings
           Icon(Icons.hiking_rounded, size: 30, color: Colors.white), // My assigned outing

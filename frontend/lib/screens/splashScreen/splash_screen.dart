@@ -1,24 +1,41 @@
-import 'dart:async';
-import 'package:flutter/material.dart';
-import 'package:flutter_animate/flutter_animate.dart';
-import 'package:pfe_app/screens/onboardingScreen/onboarding_screen.dart';
-class SplashScreen extends StatefulWidget {
-  const SplashScreen({super.key});
+import 'dart:async'; // nest7a9oha bech nst3mlou Timer (delay)
+import 'package:flutter/material.dart'; // Flutter UI basic widgets
+import 'package:flutter_animate/flutter_animate.dart'; // animations package
+import 'package:pfe_app/screens/onboardingScreen/onboarding_screen.dart'; // onboarding page import
+
+class SplashScreen extends StatefulWidget { // n3aytou class mta3 splash screen
+
+  const SplashScreen({super.key}); // constructor mta3 widget
 
   @override
-  State<SplashScreen> createState() => _SplashScreenState();
+  State<SplashScreen> createState() => _SplashScreenState(); // rabt m3a state class
 }
 
-class _SplashScreenState extends State<SplashScreen> {
+class _SplashScreenState extends State<SplashScreen> { // logic mta3 splash screen
+
   @override
-  void initState() {
-    super.initState();
+  void initState() { // tetfassa5 awel ma page tthall
+
+    super.initState(); // t3ayet lel initState mta3 Flutter par defaut
+
+    // nstanna 6 secondes ba3d nbdlou page
     Timer(
-      const Duration(seconds: 6), 
+      const Duration(seconds: 6), // time delay
+
       () {
+
+        // net2akdou elli page mazelt active
         if (mounted) {
+
+          // nemchou lel  onboarding w na7ou splash men history
           Navigator.of(context).pushReplacement(
-            MaterialPageRoute(builder: (context) => const OnboardingScreen()),
+
+            // n3aytou route jdida
+            MaterialPageRoute(
+
+              // page eli n7bou nemchoulha
+              builder: (context) => const OnboardingScreen(),
+            ),
           );
         }
       },
@@ -26,16 +43,25 @@ class _SplashScreenState extends State<SplashScreen> {
   }
 
   @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      body: Stack(
+  Widget build(BuildContext context) { // build UI mta3 page
+
+    return Scaffold( // structure principale mta3 screen
+
+      body: Stack( // widgets fou9 b3adhhom
+
         children: [
-          // Fond dégradé plus profond
+
+          // background gradient
           Container(
+
             decoration: BoxDecoration(
+
+              // dégradé men fou9 l t7t
               gradient: LinearGradient(
                 begin: Alignment.topCenter,
                 end: Alignment.bottomCenter,
+
+                // couleurs mta3 background
                 colors: [
                   Colors.green.shade400,
                   const Color(0xFF1B5E20),
@@ -44,78 +70,116 @@ class _SplashScreenState extends State<SplashScreen> {
               ),
             ),
           ),
-          
-          // Décoration d'arrière-plan (Cercles subtils)
+
+          // cercle decoration fi background
           Positioned(
             top: -50,
             right: -50,
+
             child: CircleAvatar(
-              radius: 100,
+              radius: 100, // taille cercle
+
+              // couleur blanche faded
               backgroundColor: Colors.white.withOpacity(0.05),
             ),
           ),
 
+          // content fi middle
           Center(
+
             child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
+
+              mainAxisAlignment: MainAxisAlignment.center, // centrer vertical
+
               children: [
-                // Icône avec animation de "respiration" et apparition
+
+                // app icon
                 const Icon(
                   Icons.forest_rounded,
-                  size: 120,
-                  color: Colors.white,
+                  size: 120, // size mta3 icon
+                  color: Colors.white, // color white
                 )
-                    .animate(onPlay: (controller) => controller.repeat(reverse: true))
+
+                    // animation mta3 breathing effect ki tanafos
+                    .animate(onPlay: (c) => c.repeat(reverse: true))
                     .scale(
-                      duration: 2.seconds,
-                      begin: const Offset(1, 1),
-                      end: const Offset(1.1, 1.1),
-                      curve: Curves.easeInOut,
+                      duration: 2.seconds, // duration mta3 animation
+                      begin: const Offset(1, 1), // start size
+                      end: const Offset(1.1, 1.1), // end size
+                      curve: Curves.easeInOut, // smooth animation
                     )
-                    .animate() // Deuxième animation pour l'entrée
+
+                    // animation entry
+                    .animate()
+
+                    // fade in effect
                     .fadeIn(duration: 800.ms)
+
+                    // slide from bottom
                     .slideY(begin: 0.3, end: 0),
 
-                const SizedBox(height: 24),
+                const SizedBox(height: 24), // spacing
 
-                // Texte avec espacement de lettres moderne
+                // app name
                 Text(
                   'CAMPY OUTDOORS',
-                  style: Theme.of(context).textTheme.headlineMedium?.copyWith(
-                        color: Colors.white,
-                        fontWeight: FontWeight.w900,
-                        letterSpacing: 4,
+
+                  style: Theme.of(context)
+                      .textTheme
+                      .headlineMedium
+                      ?.copyWith(
+                        color: Colors.white, // text color
+                        fontWeight: FontWeight.w900, // bold text
+                        letterSpacing: 4, // spacing between letters
                       ),
                 )
+
+                    // text animation
                     .animate()
+
+                    // fade in after delay
                     .fadeIn(delay: 400.ms, duration: 800.ms)
+
+                    // slide up effect
                     .slideY(begin: 0.5, end: 0),
 
-                const SizedBox(height: 8),
-                
-                // Sous-titre élégant
+                const SizedBox(height: 8), // spacing
+
+                // subtitle
                 Text(
                   'Explorez la nature sauvage',
+
                   style: TextStyle(
-                    color: Colors.white.withOpacity(0.7),
-                    fontSize: 16,
-                    letterSpacing: 1.2,
+                    color: Colors.white.withOpacity(0.7), // light white
+                    fontSize: 16, // font size
+                    letterSpacing: 1.2, // spacing
                   ),
-                ).animate().fadeIn(delay: 800.ms),
+                )
 
-                const SizedBox(height: 60),
+                    // subtitle animation
+                    .animate()
+                    .fadeIn(delay: 800.ms),
 
-                // Indicateur de progression plus fin et moderne
+                const SizedBox(height: 60), //  spacing
+
+                // loading spinner
                 SizedBox(
                   width: 40,
                   height: 40,
+
                   child: CircularProgressIndicator(
-                    strokeWidth: 2,
+
+                    strokeWidth: 2, // thickness
+
                     valueColor: AlwaysStoppedAnimation<Color>(
-                      Colors.white.withOpacity(0.8),
+                      Colors.white.withOpacity(0.8), // spinner color
                     ),
                   ),
-                ).animate().fadeIn(delay: 1200.ms),
+                )
+
+                    // loader animation
+                    .animate()
+                    .fadeIn(delay: 1200.ms),
               ],
             ),
           ),

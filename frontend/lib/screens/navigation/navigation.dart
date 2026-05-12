@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:curved_navigation_bar/curved_navigation_bar.dart';
+import 'package:curved_navigation_bar/curved_navigation_bar.dart'; //package mta3 navigation bar
 import 'package:pfe_app/screens/userScreens/home_screen.dart';
 import 'package:pfe_app/screens/profile/profile.dart';
 import 'package:pfe_app/screens/userScreens/messages.dart';
@@ -14,8 +14,7 @@ class Navigation extends StatefulWidget {
 }
 
 class _NavigationState extends State<Navigation> {
-  int _selectedIndex = 0;
-
+  int _selectedIndex = 0; //index mta3 page li a7na fiha taw
   // Liste des pages
   final List<Widget> _pages = [
     const HomeTab(),
@@ -28,14 +27,12 @@ class _NavigationState extends State<Navigation> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      // ExtendBody permet à la barre de navigation d'être transparente sur les bords 
-      // et au contenu de passer derrière si nécessaire
-      extendBody: true, 
-      body: _pages[_selectedIndex],
-      bottomNavigationBar: CurvedNavigationBar(
+      extendBody: true, //bech ykoun lbody warra navigation bar
+      body: _pages[_selectedIndex], //affichage mta3 page li a7na fiha taw
+      bottomNavigationBar: CurvedNavigationBar( 
         index: _selectedIndex,
         height: 60.0,
-        items: const <Widget>[
+        items: const <Widget>[ //icons mta3 navigation bar
           Icon(Icons.home, size: 30, color: Colors.white),
           Icon(Icons.location_on, size: 30, color: Colors.white),
           Icon(Icons.calendar_today, size: 30, color: Colors.white),
@@ -47,7 +44,7 @@ class _NavigationState extends State<Navigation> {
         backgroundColor: Colors.transparent, // Couleur de fond derrière la barre
         animationCurve: Curves.easeInOut,
         animationDuration: const Duration(milliseconds: 300),
-        onTap: (index) {
+        onTap: (index) { 
           setState(() {
             _selectedIndex = index;
           });

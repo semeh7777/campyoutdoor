@@ -17,3 +17,7 @@ class AppConstants {
   // Validation
   static final RegExp emailRegex = RegExp(r'^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$');
 }
+ 
+
+
+// class hedhi fiha les constantes globales mta3 lapp, ken 7ab tbadl chi haja mta3 lapp, badlha houni w bech ykoun effect 3la kol les fichiers li yesta3mlouha.

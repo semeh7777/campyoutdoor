@@ -15,10 +15,10 @@ class NavigationGuideCamping extends StatefulWidget {
 class _NavigationGuideCampingState extends State<NavigationGuideCamping> {
   int _selectedIndex = 0;
 
-  final List<Widget> _pages = [
+  final List<Widget> _pages = [ // Liste des pages pour le guide de camping
     const HomeTabGuideCamping(),
-    const Sites(onlyAssigned: false), // Explorer tous les sites
-    const Sites(onlyAssigned: true),  // Mon site assigné
+    const Sites(onlyAssigned: false), //onlyAssigned false ya3ni les sites lkol
+    const Sites(onlyAssigned: true),  // onlyAssigned true ya3ni les sites li lguide m3ayen fihom
     const ReservationsListScreen(),
     const Profile(),
   ];
@@ -48,7 +48,7 @@ class _NavigationGuideCampingState extends State<NavigationGuideCamping> {
             _selectedIndex = index;
           });
         },
-        letIndexChange: (index) => true,
+        letIndexChange: (index) => true, 
       ),
     );
   }
