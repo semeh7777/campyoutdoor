@@ -1,18 +1,18 @@
-import 'package:flutter/material.dart';
-import 'package:pfe_app/controllers/auth_controller.dart';
-import 'package:pfe_app/core/utils/app_utils.dart';
-import 'package:pfe_app/widgets/buttons/custom_button.dart';
-import 'package:pfe_app/widgets/input/custom_input.dart';
+import 'package:flutter/material.dart'; //design 
+import 'package:pfe_app/controllers/auth_controller.dart'; //controller mta3 auth
+import 'package:pfe_app/core/utils/app_utils.dart'; //utils mta3 app
+import 'package:pfe_app/widgets/buttons/custom_button.dart'; //button mta3 app
+import 'package:pfe_app/widgets/input/custom_input.dart'; //input mta3 app
 
 class ForgetPassword extends StatefulWidget {
   const ForgetPassword({super.key});
 
   @override
-  State<ForgetPassword> createState() => _ForgetPasswordState();
+  State<ForgetPassword> createState() => _ForgetPasswordState(); //state mta3 forget password screen
 }
 
 class _ForgetPasswordState extends State<ForgetPassword> {
-  final _formKey = GlobalKey<FormState>();
+  final _formKey = GlobalKey<FormState>(); //key mta3 form bech najmou nvalidiw form w naccessiw lstate mta3ha
   final TextEditingController controllerEmail = TextEditingController();
   bool isLoading = false;
 
@@ -22,13 +22,13 @@ class _ForgetPasswordState extends State<ForgetPassword> {
     super.dispose();
   }
 
-  Future<void> _handleReset() async {
-    if (!_formKey.currentState!.validate()) return;
+  Future<void> _handleReset() async { //fonction mta3 reset password
+    if (!_formKey.currentState!.validate()) return; 
 
-    setState(() => isLoading = true);
+    setState(() => isLoading = true); 
 
     try {
-      final success = await AuthController.instance.forgotPassword(controllerEmail.text.trim());
+      final success = await AuthController.instance.forgotPassword(controllerEmail.text.trim()); 
       if (success && mounted) {
         AppUtils.showSnackBar(context, "Lien de réinitialisation envoyé par email");
         Navigator.pop(context);
@@ -45,7 +45,7 @@ class _ForgetPasswordState extends State<ForgetPassword> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      body: SingleChildScrollView(
+      body: SingleChildScrollView( //bech ykoun 3ana acces lkol chay fel ecran
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 25.0),
           child: Column(

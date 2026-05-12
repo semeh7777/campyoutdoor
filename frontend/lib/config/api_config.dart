@@ -5,3 +5,7 @@ class ApiConfig {
   static const String baseUrl = 'http://10.0.2.2:3000/api';
   static const String mediaBaseUrl = 'http://10.0.2.2:3000';
 }
+
+
+
+// page hedhi fiha les configurations mta3 api, ken 7ab tbadl lbase url mta3 api, badlou houni w bech ykoun effect 3la kol les appels mta3 api fel app.

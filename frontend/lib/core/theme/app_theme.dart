@@ -22,3 +22,7 @@ class AppTheme {
     end: Alignment.bottomRight,
   );
 }
+
+
+
+// class hedhi fiha les constantes globales mta3 lapp, ken 7ab tbadl chi haja mta3 lapp, badlha houni w bech ykoun effect 3la kol les fichiers li yesta3mlouha.

@@ -11,7 +11,7 @@ class Register extends StatefulWidget {
   State<Register> createState() => _RegisterState();
 }
 
-class _RegisterState extends State<Register> {
+class _RegisterState extends State<Register> { 
   final _formKey = GlobalKey<FormState>();
   final TextEditingController controllerName = TextEditingController();
   final TextEditingController controllerEmail = TextEditingController();
@@ -23,7 +23,7 @@ class _RegisterState extends State<Register> {
   bool isLoading = false;
 
   @override
-  void dispose() {
+  void dispose() {//dispose mta3 controllers bech nfara4 memory w netjaneb memory leaks
     controllerName.dispose();
     controllerEmail.dispose();
     controllerPassword.dispose();
@@ -31,7 +31,7 @@ class _RegisterState extends State<Register> {
     super.dispose();
   }
 
-  Future<void> _handleRegister() async {
+  Future<void> _handleRegister() async { //fonction mta3 register
     if (!_formKey.currentState!.validate()) return;
 
     setState(() => isLoading = true);
@@ -43,10 +43,10 @@ class _RegisterState extends State<Register> {
         'password': controllerPassword.text,
       });
 
-      if (success && mounted) {
+      if (success && mounted) { //ki ykoun register naja7, nwarriwou message w nemchou lel login screen
         AppUtils.showSnackBar(context, "Inscription réussie. Connectez-vous !");
         Navigator.pop(context);
-      } else if (mounted) {
+      } else if (mounted) { //ki ykoun register fashl, nwarriwou message d'erreur
         AppUtils.showSnackBar(context, "Échec de l'inscription", isError: true);
       }
     } catch (e) {

@@ -87,3 +87,8 @@ class AppOutlinedButton extends StatelessWidget {
     );
   }
 }
+
+
+
+
+// hedhi fiha les boutons personnalisés mta3 lapp, ken 7ab tbadl chi haja mta3 les boutons, badlha houni w bech ykoun effect 3la kol les fichiers li yesta3mlouha. Fiha zeda isLoading state bech taffichi loading indicator waqt li lbutton fiha action async w tdisable lbutton waqt li isLoading true.
