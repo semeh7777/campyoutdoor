@@ -39,18 +39,24 @@ class OutingModel {
 
   factory OutingModel.fromJson(Map<String, dynamic> json) {
     List<String> images = [];
-    if (json['images'] != null) {
-      if (json['images'] is List) {
-        images = (json['images'] as List).map((e) => e.toString()).toList();
-      } else if (json['images'] is String) {
+    final rawImages = json['images'] ?? json['image_url'];
+    
+    if (rawImages != null) {
+      if (rawImages is List) {
+        images = rawImages.map((e) => e.toString()).toList();
+      } else if (rawImages is String && rawImages.isNotEmpty) {
         // Handle potential string encoded JSON or comma separated
-        try {
-          final decoded = jsonDecode(json['images']);
-          if (decoded is List) {
-            images = decoded.map((e) => e.toString()).toList();
+        if (rawImages.startsWith('[') && rawImages.endsWith(']')) {
+          try {
+            final decoded = jsonDecode(rawImages);
+            if (decoded is List) {
+              images = decoded.map((e) => e.toString()).toList();
+            }
+          } catch (_) {
+            images = [rawImages];
           }
-        } catch (_) {
-          images = json['images'].toString().split(',').map((e) => e.trim()).toList();
+        } else {
+          images = rawImages.split(',').map((e) => e.trim()).where((e) => e.isNotEmpty).toList();
         }
       }
     }
