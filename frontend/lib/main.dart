@@ -5,6 +5,7 @@ import 'package:pfe_app/provider/site_provider.dart';
 import 'package:pfe_app/provider/sortie_provider.dart';
 import 'package:pfe_app/provider/payment_provider.dart';
 import 'package:pfe_app/screens/profile/profile.dart';
+import 'package:pfe_app/theme/theme_notifier.dart';
 import 'package:pfe_app/screens/splashScreen/splash_screen.dart';
 
 void main() {
