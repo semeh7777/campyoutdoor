@@ -9,6 +9,8 @@ import 'package:pfe_app/screens/profile/profile.dart'; // For themeModeNotifier
 import 'package:pfe_app/screens/userScreens/sites.dart'; // For CampingSite
 import 'package:pfe_app/screens/guideScreen/guideCamping/materiels_guide_screen.dart';
 
+import 'package:pfe_app/widgets/ai_chat_bubble.dart';
+
 class HomeScreenGuideCamping extends StatefulWidget {
   const HomeScreenGuideCamping({super.key});
 

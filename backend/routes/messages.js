@@ -89,4 +89,71 @@ router.post('/', async (req, res) => {
     }
 });
 
+// @route   PATCH /api/messages/:id/reactions
+// @desc    Update reactions for a message
+router.patch('/:id/reactions', async (req, res) => {
+    try {
+        const { reactions } = req.body; // Expecting an array of strings
+        await pool.query('UPDATE messages SET reactions = ? WHERE id = ?', [JSON.stringify(reactions), req.params.id]);
+        res.json({ success: true });
+    } catch (err) {
+        console.error(err);
+        res.status(500).send('Erreur serveur');
+    }
+});
+
+// @route   PATCH /api/messages/:id
+// @desc    Modify message content
+router.patch('/:id', async (req, res) => {
+    try {
+        const { contenu } = req.body;
+        await pool.query('UPDATE messages SET contenu = ? WHERE id = ?', [contenu, req.params.id]);
+        res.json({ success: true });
+    } catch (err) {
+        console.error(err);
+        res.status(500).send('Erreur serveur');
+    }
+});
+
+// @route   DELETE /api/messages/:id
+// @desc    Delete a message
+router.delete('/:id', async (req, res) => {
+    try {
+        await pool.query('DELETE FROM messages WHERE id = ?', [req.params.id]);
+        res.json({ success: true });
+    } catch (err) {
+        console.error(err);
+        res.status(500).send('Erreur serveur');
+    }
+});
+
+// @route   DELETE /api/messages/conversation/:userId/:partnerId?sortieId=...&siteId=...
+// @desc    Clear all messages in a conversation
+router.delete('/conversation/:userId/:partnerId', async (req, res) => {
+    try {
+        const { userId, partnerId } = req.params;
+        const { sortieId, siteId } = req.query;
+
+        let query = '';
+        let params = [];
+
+        if (sortieId) {
+            query = 'DELETE FROM messages WHERE sortie_id = ?';
+            params = [sortieId];
+        } else if (siteId) {
+            query = 'DELETE FROM messages WHERE site_id = ?';
+            params = [siteId];
+        } else {
+            query = 'DELETE FROM messages WHERE (expediteur_id = ? AND destinataire_id = ?) OR (expediteur_id = ? AND destinataire_id = ?)';
+            params = [userId, partnerId, partnerId, userId];
+        }
+
+        await pool.query(query, params);
+        res.json({ success: true });
+    } catch (err) {
+        console.error(err);
+        res.status(500).send('Erreur serveur');
+    }
+});
+
 module.exports = router;

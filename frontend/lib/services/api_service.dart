@@ -28,9 +28,18 @@ class ApiService { //service mta3 api li fih les fonctions mta3 get, post, put, 
     );
   }
 
-  static Future<http.Response> put(String endpoint, Map<String, dynamic> body) async { // fonction mta3 put, tasta3mil http package bech taamel put request lel endpoint li t3tiha w traja3 response mta3ha. Fiha zeda headers li fih token mta3 authentication ki ykoun mawjouda fi shared_preferences w body li tconvertiwha ljson bech tab3athha lel api.
+  static Future<http.Response> put(String endpoint, Map<String, dynamic> body) async { 
     final headers = await _getHeaders();
     return await http.put(
+      Uri.parse('${ApiConfig.baseUrl}$endpoint'),
+      headers: headers,
+      body: jsonEncode(body),
+    );
+  }
+
+  static Future<http.Response> patch(String endpoint, Map<String, dynamic> body) async { 
+    final headers = await _getHeaders();
+    return await http.patch(
       Uri.parse('${ApiConfig.baseUrl}$endpoint'),
       headers: headers,
       body: jsonEncode(body),

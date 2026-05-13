@@ -4,6 +4,7 @@ import 'package:pfe_app/screens/guideScreen/guideCamping/home_screen_guide_campi
 import 'package:pfe_app/screens/guideScreen/guideCamping/reservations_list_screen.dart';
 import 'package:pfe_app/screens/profile/profile.dart';
 import 'package:pfe_app/screens/userScreens/sites.dart';
+import 'package:pfe_app/widgets/ai_chat_bubble.dart';
 
 class NavigationGuideCamping extends StatefulWidget {
   const NavigationGuideCamping({super.key});
@@ -27,6 +28,7 @@ class _NavigationGuideCampingState extends State<NavigationGuideCamping> {
   Widget build(BuildContext context) {
     return Scaffold(
       extendBody: true,
+      floatingActionButton: const AiChatBubble(),
       body: _pages[_selectedIndex],
       bottomNavigationBar: CurvedNavigationBar(
         index: _selectedIndex,

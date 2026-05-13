@@ -4,6 +4,7 @@ import 'package:pfe_app/screens/auth/login_screen.dart';
 import 'package:pfe_app/services/api_service.dart';
 import 'dart:convert';
 import 'package:pfe_app/services/auth_service.dart';
+import 'package:pfe_app/config/api_config.dart';
 
 // ─── Global dark-mode notifier (single source of truth) ──────────────────────
 final themeModeNotifier = ValueNotifier<ThemeMode>(ThemeMode.light);
@@ -321,14 +322,21 @@ class _ProfileState extends State<Profile> {
   ImageProvider _getProfileImage() {
     if (userPhotoUrl != null && userPhotoUrl!.isNotEmpty) {
       final url = userPhotoUrl!;
-      if (url.startsWith('http')) return NetworkImage(url);
+      if (url.startsWith('http')) {
+        // If it's a localhost URL, replace with emulator IP
+        if (url.contains('localhost') || url.contains('127.0.0.1')) {
+           return NetworkImage(url.replaceAll('localhost', '10.0.2.2').replaceAll('127.0.0.1', '10.0.2.2'));
+        }
+        return NetworkImage(url);
+      }
       if (url.startsWith('assets/')) return AssetImage(url);
       if (url.startsWith('frontend/assets/')) {
         return AssetImage(url.replaceAll('frontend/', ''));
       }
-      return NetworkImage('http://localhost:3000/$url');
+      // If relative, prepend media base URL
+      return NetworkImage('${ApiConfig.baseUrl.replaceAll('/api', '')}/$url');
     }
-    return const AssetImage('');
+    return const AssetImage('assets/images/profile_placeholder.png'); // Fallback if exists
   }
 
   // ── Camera button → change profile photo URL ───────────────────────────────
@@ -799,14 +807,20 @@ class _MesPhotosPageState extends State<MesPhotosPage> {
     if (path.isEmpty) {
       return const Icon(Icons.broken_image, color: Colors.grey);
     }
+    
+    String finalUrl = path;
     if (path.startsWith('http')) {
+      if (path.contains('localhost') || path.contains('127.0.0.1')) {
+        finalUrl = path.replaceAll('localhost', '10.0.2.2').replaceAll('127.0.0.1', '10.0.2.2');
+      }
       return Image.network(
-        path,
+        finalUrl,
         fit: BoxFit.cover,
         errorBuilder: (_, __, ___) =>
             const Icon(Icons.broken_image, color: Colors.grey),
       );
     }
+    
     if (path.startsWith('assets/')) {
       return Image.asset(
         path,
@@ -815,8 +829,11 @@ class _MesPhotosPageState extends State<MesPhotosPage> {
             const Icon(Icons.broken_image, color: Colors.grey),
       );
     }
+
+    // Relative path
+    final baseUrl = ApiConfig.baseUrl.replaceAll('/api', '');
     return Image.network(
-      'http://localhost:3000/$path',
+      '$baseUrl/$path',
       fit: BoxFit.cover,
       errorBuilder: (_, __, ___) =>
           const Icon(Icons.broken_image, color: Colors.grey),

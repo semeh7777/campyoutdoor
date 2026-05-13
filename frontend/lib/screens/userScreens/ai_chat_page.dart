@@ -10,10 +10,17 @@ import 'package:pfe_app/screens/userScreens/sites.dart';
 import 'package:pfe_app/screens/userScreens/sorties.dart';
 
 class _IAMessage {
-  final String text;
+  String text;
   final bool isUser;
   final String time;
-  _IAMessage({required this.text, required this.isUser, required this.time});
+  List<String> reactions;
+
+  _IAMessage({
+    required this.text,
+    required this.isUser,
+    required this.time,
+    this.reactions = const [],
+  });
 }
 
 class AiChatPage extends StatefulWidget {
@@ -34,6 +41,33 @@ class _AiChatPageState extends State<AiChatPage> {
   late stt.SpeechToText _speech;
   late FlutterTts _flutterTts;
   String _userId = '';
+  Map<String, dynamic>? _currentUser;
+  int? _editingIndex;
+  
+  String _selectedLocale = 'fr-FR';
+  final List<Map<String, String>> _availableLocales = [
+    {'name': 'Français', 'code': 'fr-FR', 'flag': '🇫🇷'},
+    {'name': 'English', 'code': 'en-US', 'flag': '🇺🇸'},
+    {'name': 'العربية', 'code': 'ar-TN', 'flag': '🇹🇳'},
+  ];
+
+  final Map<String, Map<String, String>> _uiStrings = {
+    'fr-FR': {
+      'hint': 'Posez une question...',
+      'listening': 'Écoute...',
+      'error_mic': 'Permission micro refusée',
+    },
+    'en-US': {
+      'hint': 'Ask a question...',
+      'listening': 'Listening...',
+      'error_mic': 'Microphone permission denied',
+    },
+    'ar-TN': {
+      'hint': 'اطرح سؤالاً...',
+      'listening': 'جاري الاستماع...',
+      'error_mic': 'تم رفض إذن الميكروفون',
+    },
+  };
 
   @override
   void initState() {
@@ -54,7 +88,8 @@ class _AiChatPageState extends State<AiChatPage> {
   void _loadUser() async {
     final user = await AuthService.getCurrentUser();
     setState(() {
-      _userId = user['id'] ?? '1';
+      _currentUser = user;
+      _userId = user['id']?.toString() ?? '1';
     });
   }
 
@@ -68,9 +103,20 @@ class _AiChatPageState extends State<AiChatPage> {
 
   void _initTts() {
     _flutterTts = FlutterTts();
-    _flutterTts.setLanguage("fr-FR");
+    _updateTtsLanguage();
     _flutterTts.setPitch(1.0);
     _flutterTts.setSpeechRate(0.5);
+  }
+
+  void _updateTtsLanguage() async {
+    await _flutterTts.setLanguage(_selectedLocale);
+  }
+
+  void _setLanguage(String locale) {
+    setState(() {
+      _selectedLocale = locale;
+    });
+    _updateTtsLanguage();
   }
 
   void _speak(String text) async {
@@ -96,6 +142,7 @@ class _AiChatPageState extends State<AiChatPage> {
         if (available) {
           setState(() => _isListening = true);
           _speech.listen(
+            localeId: _selectedLocale,
             onResult: (val) => setState(() {
               _ctrl.text = val.recognizedWords;
             }),
@@ -103,7 +150,7 @@ class _AiChatPageState extends State<AiChatPage> {
         }
       } else {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Permission micro refusée')),
+          SnackBar(content: Text(_uiStrings[_selectedLocale]!['error_mic']!)),
         );
       }
     } else {
@@ -118,7 +165,7 @@ class _AiChatPageState extends State<AiChatPage> {
         '${now.hour.toString().padLeft(2, '0')}:${now.minute.toString().padLeft(2, '0')}';
 
     setState(() {
-      _messages.add(_IAMessage(text: text, isUser: isUser, time: timeStr));
+      _messages.add(_IAMessage(text: text, isUser: isUser, time: timeStr, reactions: []));
       if (addToHistory) {
         _history.add({
           "role": isUser ? "user" : "assistant",
@@ -133,6 +180,18 @@ class _AiChatPageState extends State<AiChatPage> {
     final text = override ?? _ctrl.text.trim();
     if (text.isEmpty) return;
 
+    if (_editingIndex != null) {
+      setState(() {
+        _messages[_editingIndex!].text = text;
+        if (_editingIndex! < _history.length) {
+          _history[_editingIndex!]['content'] = text;
+        }
+        _editingIndex = null;
+      });
+      _ctrl.clear();
+      return;
+    }
+
     _addMessage(text, true);
     _ctrl.clear();
     
@@ -142,8 +201,9 @@ class _AiChatPageState extends State<AiChatPage> {
     try {
       final response = await ApiService.post('/chatbot', {
         'message': text,
-        'history': _history.sublist(0, _history.length - 1), // History excluding last added user message
+        'history': _history.sublist(0, _history.length - 1),
         'userId': _userId,
+        'language': _selectedLocale,
       });
 
       final data = jsonDecode(response.body);
@@ -196,6 +256,93 @@ class _AiChatPageState extends State<AiChatPage> {
         );
       }
     });
+  }
+
+  void _showMessageActions(_IAMessage msg, int index) {
+    showModalBottomSheet(
+      context: context,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+      builder: (context) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Padding(
+              padding: const EdgeInsets.all(16.0),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                children: ['👍', '❤️', '😂', '😮', '😢', '🔥'].map((emoji) => InkWell(
+                  onTap: () {
+                    setState(() {
+                      if (!msg.reactions.contains(emoji)) {
+                        msg.reactions = List.from(msg.reactions)..add(emoji);
+                      }
+                    });
+                    Navigator.pop(context);
+                  },
+                  child: Text(emoji, style: const TextStyle(fontSize: 24)),
+                )).toList(),
+              ),
+            ),
+            const Divider(),
+            if (msg.isUser)
+              ListTile(
+                leading: const Icon(Icons.edit, color: Colors.blue),
+                title: const Text('Modifier'),
+                onTap: () {
+                  Navigator.pop(context);
+                  _ctrl.text = msg.text;
+                  setState(() => _editingIndex = index);
+                },
+              ),
+            ListTile(
+              leading: const Icon(Icons.delete, color: Colors.red),
+              title: const Text('Supprimer'),
+              onTap: () {
+                setState(() {
+                  _messages.removeAt(index);
+                  if (index < _history.length) {
+                    _history.removeAt(index);
+                  }
+                });
+                Navigator.pop(context);
+                ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Message supprimé')));
+              },
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  void _showUserInfo() {
+    if (_currentUser == null) return;
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        title: const Text('Informations Utilisateur'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            CircleAvatar(
+              radius: 40,
+              backgroundColor: Colors.green[100],
+              child: Text(
+                (_currentUser!['nom'] ?? 'U')[0].toUpperCase(),
+                style: TextStyle(fontSize: 32, fontWeight: FontWeight.bold, color: Colors.green[700]),
+              ),
+            ),
+            const SizedBox(height: 16),
+            Text('Nom: ${_currentUser!['nom'] ?? 'N/A'}', style: const TextStyle(fontWeight: FontWeight.bold)),
+            Text('Email: ${_currentUser!['email'] ?? 'N/A'}'),
+            Text('ID: $_userId'),
+          ],
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context), child: const Text('Fermer')),
+        ],
+      ),
+    );
   }
 
   @override
@@ -259,9 +406,41 @@ class _AiChatPageState extends State<AiChatPage> {
                         ],
                       ),
                     ),
+                    PopupMenuButton<String>(
+                      icon: Text(
+                        _availableLocales.firstWhere((l) => l['code'] == _selectedLocale)['flag']!,
+                        style: const TextStyle(fontSize: 20),
+                      ),
+                      onSelected: _setLanguage,
+                      itemBuilder: (context) => _availableLocales.map((locale) {
+                        return PopupMenuItem<String>(
+                          value: locale['code'],
+                          child: Row(
+                            children: [
+                              Text(locale['flag']!, style: const TextStyle(fontSize: 18)),
+                              const SizedBox(width: 10),
+                              Text(locale['name']!),
+                            ],
+                          ),
+                        );
+                      }).toList().cast<PopupMenuEntry<String>>(),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15)),
+                    ),
                     IconButton(
                       icon: const Icon(Icons.volume_off, color: Colors.white70),
                       onPressed: _stopSpeaking,
+                    ),
+                    PopupMenuButton<String>(
+                      icon: const Icon(Icons.more_vert, color: Colors.white),
+                      onSelected: (v) {
+                        if (v == 'info') _showUserInfo();
+                        if (v == 'clear') setState(() { _messages.clear(); _history.clear(); });
+                      },
+                      itemBuilder: (context) => [
+                        const PopupMenuItem(value: 'info', child: Row(children: [Icon(Icons.person_outline), SizedBox(width: 8), Text('Infos utilisateur')])),
+                        const PopupMenuItem(value: 'clear', child: Row(children: [Icon(Icons.delete_outline), SizedBox(width: 8), Text('Vider la discussion')])),
+                      ],
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15)),
                     ),
                   ],
                 ),
@@ -293,9 +472,12 @@ class _AiChatPageState extends State<AiChatPage> {
                               if (_isTyping && i == _messages.length) {
                                 return _TypingIndicator();
                               }
-                              return _IaBubble(
-                                msg: _messages[i],
-                                onSpeak: () => _speak(_messages[i].text),
+                              return GestureDetector(
+                                onLongPress: () => _showMessageActions(_messages[i], i),
+                                child: _IaBubble(
+                                  msg: _messages[i],
+                                  onSpeak: () => _speak(_messages[i].text),
+                                ),
                               );
                             },
                           ),
@@ -331,7 +513,9 @@ class _AiChatPageState extends State<AiChatPage> {
                                 child: TextField(
                                   controller: _ctrl,
                                   decoration: InputDecoration(
-                                    hintText: _isListening ? 'Écoute...' : 'Posez une question...',
+                                    hintText: _isListening 
+                                        ? _uiStrings[_selectedLocale]!['listening'] 
+                                        : _uiStrings[_selectedLocale]!['hint'],
                                     border: InputBorder.none,
                                     hintStyle: TextStyle(color: Colors.grey[400]),
                                   ),
@@ -424,27 +608,41 @@ class _IaBubble extends StatelessWidget {
                               padding: EdgeInsets.zero,
                             ),
                           const Spacer(),
-                          Text(
-                            msg.time,
-                            style: TextStyle(
-                              color: msg.isUser ? Colors.white70 : Colors.grey[500],
-                              fontSize: 10,
+                            Text(
+                              msg.time,
+                              style: TextStyle(
+                                color: msg.isUser ? Colors.white70 : Colors.grey[500],
+                                fontSize: 10,
+                              ),
                             ),
+                          ],
+                        ),
+                        if (msg.reactions.isNotEmpty) ...[
+                          const SizedBox(height: 4),
+                          Wrap(
+                            spacing: 4,
+                            children: msg.reactions.map((emoji) => Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+                              decoration: BoxDecoration(
+                                color: msg.isUser ? Colors.white24 : Colors.grey[100],
+                                borderRadius: BorderRadius.circular(8),
+                              ),
+                              child: Text(emoji, style: const TextStyle(fontSize: 10)),
+                            )).toList(),
                           ),
                         ],
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
                 ),
-              ),
-              if (msg.isUser) ...[
-                const SizedBox(width: 8),
-                const CircleAvatar(
-                  radius: 14,
-                  backgroundColor: Colors.blueGrey,
-                  child: Icon(Icons.person, color: Colors.white, size: 14),
-                ),
-              ],
+                if (msg.isUser) ...[
+                  const SizedBox(width: 8),
+                  const CircleAvatar(
+                    radius: 14,
+                    backgroundColor: Colors.blueGrey,
+                    child: Icon(Icons.person, color: Colors.white, size: 14),
+                  ),
+                ],
             ],
           ),
         ],

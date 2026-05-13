@@ -24,6 +24,8 @@ router.post('/', upload.single('file'), (req, res) => {
     if (!req.file) {
         return res.status(400).json({ message: 'Aucun fichier téléchargé' });
     }
+    // Log for debugging
+    console.log('File uploaded:', req.file.filename, 'Size:', req.file.size);
     
     // Return the relative path
     const filePath = `/uploads/${req.file.filename}`;

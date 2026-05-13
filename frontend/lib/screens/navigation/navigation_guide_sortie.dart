@@ -4,6 +4,7 @@ import 'package:pfe_app/screens/guideScreen/guideSortie/home_screen_guide_sortie
 import 'package:pfe_app/screens/guideScreen/guideSortie/participants_list_screen.dart';
 import 'package:pfe_app/screens/profile/profile.dart';
 import 'package:pfe_app/screens/userScreens/sorties.dart';
+import 'package:pfe_app/widgets/ai_chat_bubble.dart';
 
 class NavigationGuideSortie extends StatefulWidget {
   const NavigationGuideSortie({super.key});
@@ -27,6 +28,7 @@ class _NavigationGuideSortieState extends State<NavigationGuideSortie> {
   Widget build(BuildContext context) {
     return Scaffold(
       extendBody: true, //bech ykoun lbody warra navigation bar
+      floatingActionButton: const AiChatBubble(),
       body: _pages[_selectedIndex],
       bottomNavigationBar: CurvedNavigationBar(
         index: _selectedIndex, //index mta3 page li a7na fiha taw

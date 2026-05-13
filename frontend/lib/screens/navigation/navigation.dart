@@ -6,6 +6,8 @@ import 'package:pfe_app/screens/userScreens/messages.dart';
 import 'package:pfe_app/screens/userScreens/sorties.dart';
 import 'package:pfe_app/screens/userScreens/sites.dart';
 
+import 'package:pfe_app/widgets/ai_chat_bubble.dart';
+
 class Navigation extends StatefulWidget {
   const Navigation({super.key});
 
@@ -28,6 +30,7 @@ class _NavigationState extends State<Navigation> {
   Widget build(BuildContext context) {
     return Scaffold(
       extendBody: true, //bech ykoun lbody warra navigation bar
+      floatingActionButton: const AiChatBubble(),
       body: _pages[_selectedIndex], //affichage mta3 page li a7na fiha taw
       bottomNavigationBar: CurvedNavigationBar( 
         index: _selectedIndex,

@@ -123,7 +123,7 @@ async function callTool(name, args, userId) {
 }
 
 router.post('/', async (req, res) => {
-    const { message, history, userId } = req.body;
+    const { message, history, userId, language } = req.body;
 
     if (!OPENROUTER_API_KEY) {
         return res.status(200).json({
@@ -135,7 +135,7 @@ router.post('/', async (req, res) => {
     try {
         const systemMessage = {
             role: 'system',
-            content: "Tu es l'assistant intelligent de 'Campy Outdoor', une plateforme tunisienne dédiée au camping et aux activités outdoor. Ton but est d'aider les utilisateurs à découvrir des sites de camping, organiser des sorties, suggérer du matériel approprié et donner des conseils sur la survie et le respect de l'environnement. Sois toujours accueillant, passionné par la nature et utilise un ton amical. Réponds en français (ou en tunisien si l'utilisateur l'utilise)."
+            content: `Tu es l'assistant intelligent de 'Campy Outdoor', une plateforme tunisienne dédiée au camping et aux activités outdoor. Ton but est d'aider les utilisateurs à découvrir des sites de camping, organiser des sorties, suggérer du matériel approprié et donner des conseils sur la survie et le respect de l'environnement. Sois toujours accueillant, passionné par la nature et utilise un ton amical. Réponds en utilisant principalement la langue suivante: ${language || 'fr-FR'}. Si l'utilisateur utilise une autre langue ou le dialecte tunisien, adapte-toi mais garde à l'esprit la préférence de l'utilisateur.`
         };
         
         let messages = [systemMessage];

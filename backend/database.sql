@@ -56,6 +56,9 @@ CREATE TABLE IF NOT EXISTS messages (
   sortie_id INT, -- NULL if direct or site message
   site_id INT, -- NULL if direct or sortie message
   contenu TEXT NOT NULL,
+  media_url VARCHAR(255),
+  media_type VARCHAR(20) DEFAULT 'text',
+  reactions JSON,
   created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
   FOREIGN KEY (expediteur_id) REFERENCES users(id) ON DELETE CASCADE,
   FOREIGN KEY (destinataire_id) REFERENCES users(id) ON DELETE CASCADE,

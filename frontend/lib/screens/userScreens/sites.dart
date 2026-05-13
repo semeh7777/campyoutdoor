@@ -118,7 +118,8 @@ class CampingSite {
       description: json['description'] ?? '',
       rating: double.tryParse(json['rating']?.toString() ?? '0.0') ?? 0.0,
       capacity: json['capacite'] ?? 0,
-      reservationsCount: int.tryParse(json['reservations_count']?.toString() ?? '0') ?? 0,
+      reservationsCount:
+          int.tryParse(json['reservations_count']?.toString() ?? '0') ?? 0,
       pricePerNight:
           double.tryParse(json['prix_nuit']?.toString() ?? '0.0') ?? 0.0,
       tags: tags,
@@ -135,23 +136,30 @@ class CampingSite {
 
   String normalizeUrl(String url) {
     if (url.isEmpty) return '';
-    
-    // Clean URL (remove potential extra quotes or spaces)
+
+    // Clean URL
     String cleanUrl = url.trim().replaceAll('"', '').replaceAll("'", "");
-    if (!cleanUrl.startsWith('http')) return cleanUrl;
-
-    if (kIsWeb) return cleanUrl;
     
-    final apiUri = Uri.parse(ApiConfig.baseUrl);
-    final host = apiUri.host;
+    if (cleanUrl.startsWith('http')) {
+      if (kIsWeb) return cleanUrl;
+      
+      final apiUri = Uri.parse(ApiConfig.baseUrl);
+      final host = apiUri.host;
 
-    if (cleanUrl.contains('localhost') || cleanUrl.contains('127.0.0.1')) {
-      return cleanUrl
-          .replaceAll('localhost', host)
-          .replaceAll('127.0.0.1', host);
+      if (cleanUrl.contains('localhost') || cleanUrl.contains('127.0.0.1')) {
+        return cleanUrl
+            .replaceAll('localhost', host)
+            .replaceAll('127.0.0.1', host);
+      }
+      return cleanUrl;
     }
-    
-    return cleanUrl;
+
+    // Prepend media base URL for relative paths
+    final baseUrl = ApiConfig.mediaBaseUrl;
+    if (cleanUrl.startsWith('/')) {
+      return '$baseUrl$cleanUrl';
+    }
+    return '$baseUrl/$cleanUrl';
   }
 }
 
@@ -204,11 +212,13 @@ class _SitesState extends State<Sites> {
         final List<dynamic> data = jsonDecode(response.body);
         setState(() {
           _allSites = data.map((json) => CampingSite.fromJson(json)).toList();
-          
+
           if (widget.onlyAssigned) {
-            _allSites = _allSites.where((s) => s.id.toString() == assignedSiteId).toList();
+            _allSites = _allSites
+                .where((s) => s.id.toString() == assignedSiteId)
+                .toList();
           }
-          
+
           _isLoading = false;
         });
       } else {
@@ -273,17 +283,24 @@ class _SitesState extends State<Sites> {
                         children: [
                           if (widget.canGoBack)
                             IconButton(
-                              icon: const Icon(Icons.arrow_back_ios_new, color: Colors.white),
+                              icon: const Icon(
+                                Icons.arrow_back_ios_new,
+                                color: Colors.white,
+                              ),
                               onPressed: () => Navigator.pop(context),
                             ),
                           Expanded(
                             child: Text(
-                              widget.onlyAssigned ? 'Mon Site Assigné' : 'Sites de Camping',
+                              widget.onlyAssigned
+                                  ? 'Mon Site Assigné'
+                                  : 'Sites de Camping',
                               style: const TextStyle(
                                 fontSize: 24,
                                 fontWeight: FontWeight.bold,
                                 color: Color.fromARGB(255, 255, 255, 255),
-                                shadows: [Shadow(blurRadius: 4, color: Colors.black26)],
+                                shadows: [
+                                  Shadow(blurRadius: 4, color: Colors.black26),
+                                ],
                               ),
                               overflow: TextOverflow.ellipsis,
                             ),
@@ -486,16 +503,20 @@ class _SiteCard extends StatelessWidget {
                               if (loadingProgress == null) return child;
                               return Center(
                                 child: CircularProgressIndicator(
-                                  value: loadingProgress.expectedTotalBytes != null
+                                  value:
+                                      loadingProgress.expectedTotalBytes != null
                                       ? loadingProgress.cumulativeBytesLoaded /
-                                          loadingProgress.expectedTotalBytes!
+                                            loadingProgress.expectedTotalBytes!
                                       : null,
                                   strokeWidth: 2,
                                 ),
                               );
                             },
-                            errorBuilder: (context, error, stackTrace) =>
-                                Icon(site.icon, color: site.iconColor, size: 28),
+                            errorBuilder: (context, error, stackTrace) => Icon(
+                              site.icon,
+                              color: site.iconColor,
+                              size: 28,
+                            ),
                           )
                         : Icon(site.icon, color: site.iconColor, size: 28),
                   ),
@@ -584,7 +605,11 @@ class _SiteCard extends StatelessWidget {
                       const SizedBox(height: 6),
                       Row(
                         children: [
-                          const Icon(Icons.people_outline, size: 14, color: Colors.grey),
+                          const Icon(
+                            Icons.people_outline,
+                            size: 14,
+                            color: Colors.grey,
+                          ),
                           const SizedBox(width: 4),
                           Text(
                             '${site.reservationsCount}/${site.capacity} places',
@@ -694,19 +719,20 @@ class _SiteDetailPageState extends State<_SiteDetailPage> {
     try {
       final user = await AuthService.getCurrentUser();
       final userId = user['id'];
-      
+
       if (userId == null) {
         throw Exception('Veuillez vous reconnecter pour réserver');
       }
 
-      final response = await ApiService.post('/payments/create-checkout-session', {
-        'type': 'site',
-        'id': widget.site.id,
-        'user_id': userId,
-        'amount': widget.site.pricePerNight,
-        'name': widget.site.name
-      });
-      
+      final response =
+          await ApiService.post('/payments/create-checkout-session', {
+            'type': 'site',
+            'id': widget.site.id,
+            'user_id': userId,
+            'amount': widget.site.pricePerNight,
+            'name': widget.site.name,
+          });
+
       if (response.statusCode == 200) {
         final data = jsonDecode(response.body);
         final checkoutUrl = data['url'] as String;
@@ -733,7 +759,9 @@ class _SiteDetailPageState extends State<_SiteDetailPage> {
           }
         }
       } else {
-        final errorMsg = jsonDecode(response.body)['message'] ?? 'Erreur lors de la préparation du paiement';
+        final errorMsg =
+            jsonDecode(response.body)['message'] ??
+            'Erreur lors de la préparation du paiement';
         throw Exception(errorMsg);
       }
     } catch (e) {
@@ -818,7 +846,11 @@ class _SiteDetailPageState extends State<_SiteDetailPage> {
                             borderRadius: BorderRadius.circular(24),
                             border: Border.all(color: Colors.white30),
                           ),
-                          child: Icon(widget.site.icon, size: 80, color: widget.site.iconColor),
+                          child: Icon(
+                            widget.site.icon,
+                            size: 80,
+                            color: widget.site.iconColor,
+                          ),
                         )
                       else
                         Stack(
@@ -834,23 +866,37 @@ class _SiteDetailPageState extends State<_SiteDetailPage> {
                                 },
                                 itemBuilder: (context, index) {
                                   return Container(
-                                    margin: const EdgeInsets.symmetric(horizontal: 4),
+                                    margin: const EdgeInsets.symmetric(
+                                      horizontal: 4,
+                                    ),
                                     child: ClipRRect(
                                       borderRadius: BorderRadius.circular(24),
                                       child: Image.network(
-                                        widget.site.normalizeUrl(widget.site.images[index]),
-                                        fit: BoxFit.cover,
-                                        loadingBuilder: (context, child, loadingProgress) {
-                                          if (loadingProgress == null) return child;
-                                          return const Center(
-                                            child: CircularProgressIndicator(strokeWidth: 2),
-                                          );
-                                        },
-                                        errorBuilder: (context, error, stackTrace) =>
-                                            Container(
-                                          color: Colors.grey[200],
-                                          child: const Icon(Icons.image_not_supported, size: 50, color: Colors.grey),
+                                        widget.site.normalizeUrl(
+                                          widget.site.images[index],
                                         ),
+                                        fit: BoxFit.cover,
+                                        loadingBuilder:
+                                            (context, child, loadingProgress) {
+                                              if (loadingProgress == null)
+                                                return child;
+                                              return const Center(
+                                                child:
+                                                    CircularProgressIndicator(
+                                                      strokeWidth: 2,
+                                                    ),
+                                              );
+                                            },
+                                        errorBuilder:
+                                            (context, error, stackTrace) =>
+                                                Container(
+                                                  color: Colors.grey[200],
+                                                  child: const Icon(
+                                                    Icons.image_not_supported,
+                                                    size: 50,
+                                                    color: Colors.grey,
+                                                  ),
+                                                ),
                                       ),
                                     ),
                                   );
@@ -861,14 +907,21 @@ class _SiteDetailPageState extends State<_SiteDetailPage> {
                               bottom: 12,
                               right: 20,
                               child: Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 10,
+                                  vertical: 4,
+                                ),
                                 decoration: BoxDecoration(
                                   color: Colors.black54,
                                   borderRadius: BorderRadius.circular(12),
                                 ),
                                 child: Text(
                                   '$_currentPage/${widget.site.images.length}',
-                                  style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.bold),
+                                  style: const TextStyle(
+                                    color: Colors.white,
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.bold,
+                                  ),
                                 ),
                               ),
                             ),
@@ -1099,8 +1152,10 @@ class _SiteDetailPageState extends State<_SiteDetailPage> {
                                   ),
                                   children: [
                                     TileLayer(
-                                      urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-                                      userAgentPackageName: 'com.example.pfe_app',
+                                      urlTemplate:
+                                          'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+                                      userAgentPackageName:
+                                          'com.example.pfe_app',
                                     ),
                                     MarkerLayer(
                                       markers: [
@@ -1143,10 +1198,18 @@ class _SiteDetailPageState extends State<_SiteDetailPage> {
                                     child: ClipRRect(
                                       borderRadius: BorderRadius.circular(12),
                                       child: Image.network(
-                                        widget.site.normalizeUrl(widget.site.images[i]),
+                                        widget.site.normalizeUrl(
+                                          widget.site.images[i],
+                                        ),
                                         fit: BoxFit.cover,
-                                        errorBuilder: (context, error, stackTrace) => 
-                                          Container(color: Colors.grey[200], child: const Icon(Icons.broken_image)),
+                                        errorBuilder:
+                                            (context, error, stackTrace) =>
+                                                Container(
+                                                  color: Colors.grey[200],
+                                                  child: const Icon(
+                                                    Icons.broken_image,
+                                                  ),
+                                                ),
                                       ),
                                     ),
                                   ),
@@ -1158,8 +1221,9 @@ class _SiteDetailPageState extends State<_SiteDetailPage> {
                       ),
                       const SizedBox(height: 20),
 
-                      // CTA button - Hidden for guides
-                      if (_userRole != 'guide' && _userRole != 'guide_sortie') ...[
+                      // CTA button - Hidden for guides (Camping and Outing guides)
+                      if (_userRole != 'guide' &&
+                          _userRole != 'guide_sortie') ...[
                         SizedBox(
                           width: double.infinity,
                           height: 56,
@@ -1172,34 +1236,48 @@ class _SiteDetailPageState extends State<_SiteDetailPage> {
                               ),
                               elevation: 4,
                             ),
-                            onPressed: (_isReserving || widget.site.reservationsCount >= widget.site.capacity) 
-                              ? null 
-                              : _reserveSite,
+                            onPressed:
+                                (_isReserving ||
+                                    widget.site.reservationsCount >=
+                                        widget.site.capacity)
+                                ? null
+                                : _reserveSite,
                             child: _isReserving
-                              ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2))
-                              : Row(
-                                  mainAxisAlignment: MainAxisAlignment.center,
-                                  children: [
-                                    const Icon(Icons.payment, size: 22),
-                                    const SizedBox(width: 8),
-                                    Text(
-                                      'Réserver & Payer ${widget.site.pricePerNight.toStringAsFixed(2)} DT/nuit',
-                                      style: const TextStyle(
-                                        fontSize: 14,
-                                        fontWeight: FontWeight.bold,
-                                      ),
+                                ? const SizedBox(
+                                    width: 22,
+                                    height: 22,
+                                    child: CircularProgressIndicator(
+                                      color: Colors.white,
+                                      strokeWidth: 2,
                                     ),
-                                  ],
-                                ),
+                                  )
+                                : Row(
+                                    mainAxisAlignment: MainAxisAlignment.center,
+                                    children: [
+                                      const Icon(Icons.payment, size: 22),
+                                      const SizedBox(width: 8),
+                                      Text(
+                                        'Réserver & Payer ${widget.site.pricePerNight.toStringAsFixed(2)} DT/nuit',
+                                        style: const TextStyle(
+                                          fontSize: 14,
+                                          fontWeight: FontWeight.bold,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
                           ),
                         ),
-                        if (widget.site.reservationsCount >= widget.site.capacity)
+                        if (widget.site.reservationsCount >=
+                            widget.site.capacity)
                           Padding(
                             padding: const EdgeInsets.only(top: 8.0),
                             child: Center(
                               child: Text(
                                 'Ce site est complet',
-                                style: TextStyle(color: Colors.red[700], fontWeight: FontWeight.bold),
+                                style: TextStyle(
+                                  color: Colors.red[700],
+                                  fontWeight: FontWeight.bold,
+                                ),
                               ),
                             ),
                           ),
@@ -1215,4 +1293,3 @@ class _SiteDetailPageState extends State<_SiteDetailPage> {
     );
   }
 }
-

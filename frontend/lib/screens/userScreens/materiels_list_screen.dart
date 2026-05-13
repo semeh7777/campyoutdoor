@@ -120,10 +120,22 @@ class _MaterielsListScreenState extends State<MaterielsListScreen> {
 
   String normalizeUrl(String url) {
     if (url.isEmpty) return '';
-    if (url.startsWith('http')) return url;
-    
-    final base = ApiConfig.baseUrl.replaceAll('/api', '');
-    return '$base$url';
+
+    String cleanUrl = url.trim().replaceAll('"', '').replaceAll("'", "");
+
+    if (cleanUrl.startsWith('http')) {
+      if (cleanUrl.contains('localhost') || cleanUrl.contains('127.0.0.1')) {
+        return cleanUrl.replaceAll('localhost', '10.0.2.2').replaceAll('127.0.0.1', '10.0.2.2');
+      }
+      return cleanUrl;
+    }
+
+    // Prepend media base URL for relative paths
+    final baseUrl = ApiConfig.mediaBaseUrl;
+    if (cleanUrl.startsWith('/')) {
+      return '$baseUrl$cleanUrl';
+    }
+    return '$baseUrl/$cleanUrl';
   }
 
   void _showMaterielDetails(Materiel mat) {

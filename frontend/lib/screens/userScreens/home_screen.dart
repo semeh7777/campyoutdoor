@@ -10,6 +10,7 @@ import 'package:pfe_app/services/api_service.dart';
 import 'dart:convert';
 import 'package:pfe_app/services/auth_service.dart';
 import 'package:pfe_app/screens/profile/profile.dart'; // Pour themeModeNotifier
+import 'package:pfe_app/widgets/ai_chat_bubble.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -291,8 +292,8 @@ class _HomeTabState extends State<HomeTab> with TickerProviderStateMixin {
                           icon: Icons.outdoor_grill_rounded,
                           title: 'Matériels',
                           gradientColors: const [
-                            Color(0xFF1B5E20),
-                            Color(0xFF4CAF50)
+                           Color(0xFF6A1B9A),
+                           Color(0xFFAB47BC)
                           ],
                           onTap: () => Navigator.push(
                             context,
@@ -303,8 +304,8 @@ class _HomeTabState extends State<HomeTab> with TickerProviderStateMixin {
                           icon: Icons.smart_toy_rounded,
                           title: 'Assistant IA',
                           gradientColors: const [
-                            Color(0xFF6A1B9A),
-                            Color(0xFFAB47BC)
+                           Color(0xFF1B5E20),
+                           Color(0xFF4CAF50)
                           ],
                           onTap: () => Navigator.push(
                             context,

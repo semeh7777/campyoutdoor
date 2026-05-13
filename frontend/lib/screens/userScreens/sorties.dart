@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:pfe_app/config/api_config.dart';
 import 'package:pfe_app/screens/userScreens/create_outing_page.dart';
 import 'package:pfe_app/services/api_service.dart';
 import 'package:pfe_app/services/auth_service.dart';
@@ -135,11 +136,21 @@ class Sortie {
 
     // Clean URL
     String cleanUrl = url.trim().replaceAll('"', '').replaceAll("'", "");
-    if (!cleanUrl.startsWith('http')) return cleanUrl;
+    
+    if (cleanUrl.startsWith('http')) {
+      // If it's already a full URL, just ensure localhost is replaced for emulator if needed
+      if (cleanUrl.contains('localhost') || cleanUrl.contains('127.0.0.1')) {
+        return cleanUrl.replaceAll('localhost', '10.0.2.2').replaceAll('127.0.0.1', '10.0.2.2');
+      }
+      return cleanUrl;
+    }
 
-    // Use a hardcoded IP for emulator or better yet, get it from a config
-    // For now let's just use it as is if it's already a full URL
-    return cleanUrl;
+    // Prepend media base URL for relative paths
+    final baseUrl = ApiConfig.mediaBaseUrl;
+    if (cleanUrl.startsWith('/')) {
+      return '$baseUrl$cleanUrl';
+    }
+    return '$baseUrl/$cleanUrl';
   }
 }
 
@@ -740,13 +751,14 @@ class _SortieDetailPageState extends State<_SortieDetailPage> {
         throw Exception('Veuillez vous reconnecter pour rejoindre une sortie');
       }
 
-      final response = await ApiService.post('/payments/create-checkout-session', {
-        'type': 'sortie',
-        'id': widget.sortie.id,
-        'user_id': userId,
-        'amount': widget.sortie.prix,
-        'name': widget.sortie.title
-      });
+      final response =
+          await ApiService.post('/payments/create-checkout-session', {
+            'type': 'sortie',
+            'id': widget.sortie.id,
+            'user_id': userId,
+            'amount': widget.sortie.prix,
+            'name': widget.sortie.title,
+          });
 
       if (response.statusCode == 200) {
         final data = jsonDecode(response.body);
@@ -775,7 +787,9 @@ class _SortieDetailPageState extends State<_SortieDetailPage> {
           }
         }
       } else {
-        final errorMsg = jsonDecode(response.body)['message'] ?? 'Erreur lors de la préparation du paiement';
+        final errorMsg =
+            jsonDecode(response.body)['message'] ??
+            'Erreur lors de la préparation du paiement';
         throw Exception(errorMsg);
       }
     } catch (e) {
@@ -1055,7 +1069,9 @@ class _SortieDetailPageState extends State<_SortieDetailPage> {
                             _detailRow(
                               Icons.payments_outlined,
                               'Prix de participation',
-                              widget.sortie.prix > 0 ? '${widget.sortie.prix.toStringAsFixed(2)} DT' : 'Gratuit',
+                              widget.sortie.prix > 0
+                                  ? '${widget.sortie.prix.toStringAsFixed(2)} DT'
+                                  : 'Gratuit',
                             ),
                             const Divider(height: 24),
 
@@ -1096,18 +1112,24 @@ class _SortieDetailPageState extends State<_SortieDetailPage> {
                                 borderRadius: BorderRadius.circular(16),
                                 child: FlutterMap(
                                   options: MapOptions(
-                                    initialCenter: _getLatLng(widget.sortie.location),
+                                    initialCenter: _getLatLng(
+                                      widget.sortie.location,
+                                    ),
                                     initialZoom: 12,
                                   ),
                                   children: [
                                     TileLayer(
-                                      urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-                                      userAgentPackageName: 'com.example.pfe_app',
+                                      urlTemplate:
+                                          'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+                                      userAgentPackageName:
+                                          'com.example.pfe_app',
                                     ),
                                     MarkerLayer(
                                       markers: [
                                         Marker(
-                                          point: _getLatLng(widget.sortie.location),
+                                          point: _getLatLng(
+                                            widget.sortie.location,
+                                          ),
                                           width: 40,
                                           height: 40,
                                           child: Icon(
@@ -1161,12 +1183,12 @@ class _SortieDetailPageState extends State<_SortieDetailPage> {
                               ),
                             ),
                             const SizedBox(height: 30),
-                            if (widget.sortie.status == SortieStatus.cancelled)
-                              const SizedBox.shrink()
-                            else if (widget.sortie.participants <
-                                widget.sortie.maxParticipants)
-
-                              if (_userRole != 'guide' && _userRole != 'guide_sortie')
+                            // Participation button - Hidden for guides
+                            if (_userRole != 'guide' &&
+                                _userRole != 'guide_sortie' &&
+                                widget.sortie.status != SortieStatus.cancelled) ...[
+                              if (widget.sortie.participants <
+                                  widget.sortie.maxParticipants)
                                 SizedBox(
                                   width: double.infinity,
                                   height: 55,
@@ -1185,9 +1207,13 @@ class _SortieDetailPageState extends State<_SortieDetailPage> {
                                             color: Colors.white,
                                           )
                                         : Row(
-                                            mainAxisAlignment: MainAxisAlignment.center,
+                                            mainAxisAlignment:
+                                                MainAxisAlignment.center,
                                             children: [
-                                              const Icon(Icons.payment, size: 20),
+                                              const Icon(
+                                                Icons.payment,
+                                                size: 20,
+                                              ),
                                               const SizedBox(width: 8),
                                               Text(
                                                 widget.sortie.prix > 0
@@ -1202,33 +1228,34 @@ class _SortieDetailPageState extends State<_SortieDetailPage> {
                                           ),
                                   ),
                                 )
-                            else
-                              Container(
-                                width: double.infinity,
-                                padding: const EdgeInsets.all(16),
-                                decoration: BoxDecoration(
-                                  color: Colors.red[50],
-                                  borderRadius: BorderRadius.circular(16),
-                                  border: Border.all(color: Colors.red[200]!),
-                                ),
-                                child: Row(
-                                  mainAxisAlignment: MainAxisAlignment.center,
-                                  children: [
-                                    Icon(
-                                      Icons.error_outline,
-                                      color: Colors.red[700],
-                                    ),
-                                    const SizedBox(width: 8),
-                                    Text(
-                                      'Complet (Capacité atteinte)',
-                                      style: TextStyle(
+                              else
+                                Container(
+                                  width: double.infinity,
+                                  padding: const EdgeInsets.all(16),
+                                  decoration: BoxDecoration(
+                                    color: Colors.red[50],
+                                    borderRadius: BorderRadius.circular(16),
+                                    border: Border.all(color: Colors.red[200]!),
+                                  ),
+                                  child: Row(
+                                    mainAxisAlignment: MainAxisAlignment.center,
+                                    children: [
+                                      Icon(
+                                        Icons.error_outline,
                                         color: Colors.red[700],
-                                        fontWeight: FontWeight.bold,
                                       ),
-                                    ),
-                                  ],
+                                      const SizedBox(width: 8),
+                                      Text(
+                                        'Complet (Capacité atteinte)',
+                                        style: TextStyle(
+                                          color: Colors.red[700],
+                                          fontWeight: FontWeight.bold,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
                                 ),
-                              ),
+                            ],
                           ],
                         ),
                       ),

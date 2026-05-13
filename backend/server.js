@@ -38,7 +38,21 @@ app.use('/api/programme', programmeRoutes);
 app.use('/api/payments', paymentRoutes);
 
 // Static folders
-app.use('/uploads', express.static('uploads'));
+app.use('/uploads', (req, res, next) => {
+    const ext = req.url.split('.').pop().toLowerCase();
+    if (ext === 'm4a') res.setHeader('Content-Type', 'audio/mp4');
+    else if (ext === 'wav') res.setHeader('Content-Type', 'audio/wav');
+    else if (ext === 'aac') res.setHeader('Content-Type', 'audio/aac');
+    else if (ext === 'mp3') res.setHeader('Content-Type', 'audio/mpeg');
+    
+    // Enable range requests for seeking
+    res.setHeader('Accept-Ranges', 'bytes');
+    
+    console.log(`[Uploads] Request for: ${req.url} (Type: ${res.getHeader('Content-Type')})`);
+    next();
+}, express.static('uploads'));
+const path = require('path');
+app.use('/uploads', express.static(path.join(__dirname, '../../admin-pfe-app/backend/uploads')));
 
 app.get('/', (req, res) => {
     res.send('Campy Outdoor API is running');
@@ -52,6 +66,14 @@ app.post('/api/test', (req, res) => {
 });
 
 // Start Server
-app.listen(PORT, () => {
+app.listen(PORT, async () => {
     console.log(`Server is running on port ${PORT}`);
+    
+    // Auto-migrate database schema
+    try {
+        const migrateMessagesMedia = require('./migrate_messages_media');
+        await migrateMessagesMedia();
+    } catch (e) {
+        console.error('Auto-migration failed:', e);
+    }
 });

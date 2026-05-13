@@ -11,10 +11,11 @@ import 'dart:io';
 import 'package:http/http.dart' as http;
 import 'package:audioplayers/audioplayers.dart';
 import 'package:pfe_app/config/api_config.dart';
+import 'package:pfe_app/screens/userScreens/select_user_page.dart';
 
 //  Data model
 // ─────────────────────────────────────────────
-class _Conversation {
+class Conversation {
   final String id;
   final bool isGroup;
   final String name;
@@ -23,12 +24,12 @@ class _Conversation {
   final int unread;
   final String initials;
   final Color avatarColor;
-  final List<_ChatMessage> messages;
+  final List<ChatMessage> messages;
 
   final bool isSortie;
   final bool isSite;
 
-  _Conversation({
+  Conversation({
     required this.id,
     required this.isGroup,
     this.isSortie = false,
@@ -55,7 +56,7 @@ class Messages extends StatefulWidget {
 
 class _MessagesState extends State<Messages> {
   String _search = '';
-  List<_Conversation> _conversations = [];
+  List<Conversation> _conversations = [];
   bool _isLoading = true;
   String? _currentUserId;
 
@@ -84,7 +85,7 @@ class _MessagesState extends State<Messages> {
       final response = await ApiService.get('/messages/$userId');
       if (response.statusCode == 200) {
         final List<dynamic> data = jsonDecode(response.body);
-        Map<String, _Conversation> convoMap = {};
+        Map<String, Conversation> convoMap = {};
 
         for (var msg in data) {
           final isSortie = msg['sortie_id'] != null;
@@ -95,11 +96,19 @@ class _MessagesState extends State<Messages> {
               ? msg['sortie_id'].toString()
               : (isSite 
                   ? msg['site_id'].toString()
-                  : (msg['expediteur_id'].toString() == userId
+                  : (msg['expediteur_id'].toString() == userId.toString()
                         ? msg['destinataire_id']?.toString()
                         : msg['expediteur_id']?.toString()));
 
           if (partnerId == null && !isGroup) continue;
+
+          final reactionsData = msg['reactions'];
+          List<String> reactions = [];
+          if (reactionsData != null) {
+            try {
+              reactions = List<String>.from(reactionsData is String ? jsonDecode(reactionsData) : reactionsData);
+            } catch (_) {}
+          }
 
           final convoId = isSortie 
               ? 'sortie_$partnerId' 
@@ -110,12 +119,12 @@ class _MessagesState extends State<Messages> {
                 ? (msg['sortie_titre'] ?? 'Groupe Sortie')
                 : (isSite 
                     ? (msg['site_nom'] ?? 'Groupe Camping')
-                    : (msg['expediteur_id'].toString() == userId
+                    : (msg['expediteur_id'].toString() == userId.toString()
                               ? msg['destinataire_nom']
                               : msg['expediteur_nom']) ??
                           'Utilisateur');
 
-            convoMap[convoId] = _Conversation(
+            convoMap[convoId] = Conversation(
               id: partnerId!,
               isGroup: isGroup,
               isSortie: isSortie,
@@ -138,12 +147,14 @@ class _MessagesState extends State<Messages> {
 
           convoMap[convoId]!.messages.insert(
             0,
-            _ChatMessage(
+            ChatMessage(
+              id: msg['id'].toString(),
               text: msg['contenu'] ?? '',
               mediaUrl: msg['media_url'],
               mediaType: msg['media_type'] ?? 'text',
-              isMe: msg['expediteur_id'].toString() == userId,
+              isMe: msg['expediteur_id'].toString() == userId.toString(),
               time: _formatTime(msg['created_at']),
+              reactions: reactions,
             ),
           );
         }
@@ -173,7 +184,7 @@ class _MessagesState extends State<Messages> {
     }
   }
 
-  List<_Conversation> get _filtered => _conversations
+  List<Conversation> get _filtered => _conversations
       .where((c) => c.name.toLowerCase().contains(_search.toLowerCase()))
       .toList();
 
@@ -199,12 +210,12 @@ class _MessagesState extends State<Messages> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               // ── Header ──
-              const Padding(
-                padding: EdgeInsets.fromLTRB(20, 16, 20, 12),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 16, 20, 12),
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    Text(
+                    const Text(
                       'Messages',
                       style: TextStyle(
                         fontSize: 24,
@@ -213,9 +224,15 @@ class _MessagesState extends State<Messages> {
                         shadows: [Shadow(blurRadius: 4, color: Colors.black26)],
                       ),
                     ),
-                    CircleAvatar(
-                      backgroundColor: Colors.white24,
-                      child: Icon(Icons.edit, color: Colors.white, size: 20),
+                    GestureDetector(
+                      onTap: () => Navigator.push(
+                        context,
+                        MaterialPageRoute(builder: (_) => const SelectUserPage()),
+                      ).then((_) => _loadMessages()),
+                      child: const CircleAvatar(
+                        backgroundColor: Colors.white24,
+                        child: Icon(Icons.edit, color: Colors.white, size: 20),
+                      ),
                     ),
                   ],
                 ),
@@ -265,7 +282,7 @@ class _MessagesState extends State<Messages> {
                               Navigator.push(
                                 context,
                                 MaterialPageRoute(
-                                  builder: (_) => _ChatPage(
+                                  builder: (_) => ChatPage(
                                     convo: _filtered[i],
                                     currentUserId: _currentUserId ?? '',
                                   ),
@@ -288,7 +305,7 @@ class _MessagesState extends State<Messages> {
 //  Conversation tile
 // ─────────────────────────────────────────────
 class _ConvoTile extends StatelessWidget {
-  final _Conversation convo;
+  final Conversation convo;
   final VoidCallback onTap;
   const _ConvoTile({required this.convo, required this.onTap});
 
@@ -412,47 +429,237 @@ class _ConvoTile extends StatelessWidget {
 // ─────────────────────────────────────────────
 //  Chat page
 // ─────────────────────────────────────────────
-class _ChatMessage {
+class ChatMessage {
+  final String? id;
   final String text;
   final String? mediaUrl;
-  final String mediaType; // 'text', 'image', 'video', 'audio'
+  final String mediaType;
   final bool isMe;
   final String time;
-  _ChatMessage({
+  List<String> reactions;
+  ChatMessage({
+    this.id,
     required this.text,
     this.mediaUrl,
     this.mediaType = 'text',
     required this.isMe,
     required this.time,
+    this.reactions = const [],
   });
 }
 
-class _ChatPage extends StatefulWidget {
-  final _Conversation convo;
+class ChatPage extends StatefulWidget {
+  final Conversation convo;
   final String currentUserId;
-  const _ChatPage({required this.convo, required this.currentUserId});
+  const ChatPage({required this.convo, required this.currentUserId});
 
   @override
-  State<_ChatPage> createState() => _ChatPageState();
+  State<ChatPage> createState() => _ChatPageState();
 }
 
-class _ChatPageState extends State<_ChatPage> {
+class _ChatPageState extends State<ChatPage> {
   final TextEditingController _controller = TextEditingController();
   final ScrollController _scroll = ScrollController();
-  late List<_ChatMessage> _messages;
+  late List<ChatMessage> _messages;
+  bool _isLoading = false;
   
   final AudioRecorder _audioRecorder = AudioRecorder();
   bool _isRecording = false;
   final ImagePicker _picker = ImagePicker();
   String? _recordingPath;
+  String? _editingMessageId;
 
   @override
   void initState() {
     super.initState();
     _messages = List.from(widget.convo.messages);
+    if (_messages.isEmpty) {
+      _fetchMessages();
+    }
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _scrollToBottom();
     });
+  }
+
+  Future<void> _fetchMessages() async {
+    setState(() => _isLoading = true);
+    try {
+      final response = await ApiService.get('/messages/${widget.currentUserId}');
+      if (response.statusCode == 200) {
+        final List<dynamic> data = jsonDecode(response.body);
+        List<ChatMessage> convoMessages = [];
+        
+        for (var msg in data) {
+          final isSortie = msg['sortie_id']?.toString() == widget.convo.id && widget.convo.isSortie;
+          final isSite = msg['site_id']?.toString() == widget.convo.id && widget.convo.isSite;
+          final isUser = !widget.convo.isGroup && (
+            (msg['expediteur_id']?.toString() == widget.currentUserId && msg['destinataire_id']?.toString() == widget.convo.id) ||
+            (msg['expediteur_id']?.toString() == widget.convo.id && msg['destinataire_id']?.toString() == widget.currentUserId)
+          );
+
+          if (isSortie || isSite || isUser) {
+            final reactionsData = msg['reactions'];
+            List<String> reactions = [];
+            if (reactionsData != null) {
+              try {
+                reactions = List<String>.from(reactionsData is String ? jsonDecode(reactionsData) : reactionsData);
+              } catch (_) {}
+            }
+
+            convoMessages.insert(0, ChatMessage(
+              id: msg['id'].toString(),
+              text: msg['contenu'] ?? '',
+              mediaUrl: msg['media_url'],
+              mediaType: msg['media_type'] ?? 'text',
+              isMe: msg['expediteur_id'].toString() == widget.currentUserId.toString(),
+              time: _formatTime(msg['created_at']),
+              reactions: reactions,
+            ));
+          }
+        }
+        
+        if (mounted) {
+          setState(() {
+            _messages = convoMessages;
+            _isLoading = false;
+          });
+          Future.delayed(const Duration(milliseconds: 100), _scrollToBottom);
+        }
+      }
+    } catch (e) {
+      print("Error fetching chat messages: $e");
+      if (mounted) setState(() => _isLoading = false);
+    }
+  }
+
+  void _handleHeaderAction(String action) async {
+    if (action == 'clear') {
+      final confirm = await showDialog<bool>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: const Text('Vider la discussion ?'),
+          content: const Text('Tous les messages seront supprimés pour vous.'),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Annuler')),
+            TextButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Vider', style: TextStyle(color: Colors.red))),
+          ],
+        ),
+      );
+
+      if (confirm == true) {
+        setState(() => _messages.clear());
+        try {
+          String url = '/messages/conversation/${widget.currentUserId}/${widget.convo.id}';
+          if (widget.convo.isSortie) url += '?sortieId=${widget.convo.id}';
+          if (widget.convo.isSite) url += '?siteId=${widget.convo.id}';
+          await ApiService.delete(url);
+        } catch (e) {
+          print('Error clearing messages: $e');
+        }
+      }
+    } else if (action == 'info') {
+      showDialog(
+        context: context,
+        builder: (context) => AlertDialog(
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+          title: Text(widget.convo.name),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              CircleAvatar(
+                radius: 40,
+                backgroundColor: widget.convo.avatarColor.withOpacity(0.2),
+                child: Text(
+                  widget.convo.initials,
+                  style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold, color: widget.convo.avatarColor),
+                ),
+              ),
+              const SizedBox(height: 16),
+              ListTile(
+                leading: const Icon(Icons.info_outline),
+                title: const Text('Type'),
+                subtitle: Text(widget.convo.isSortie ? "Groupe Sortie" : (widget.convo.isSite ? "Groupe Camping" : "Contact")),
+              ),
+              ListTile(
+                leading: const Icon(Icons.tag),
+                title: const Text('ID'),
+                subtitle: Text(widget.convo.id),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(context), child: const Text('Fermer')),
+          ],
+        ),
+      );
+    }
+  }
+
+  void _showMessageActions(ChatMessage msg, int index) {
+    showModalBottomSheet(
+      context: context,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+      builder: (context) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Padding(
+              padding: const EdgeInsets.all(16.0),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                children: ['👍', '❤️', '😂', '😮', '😢', '🔥'].map((emoji) => InkWell(
+                  onTap: () async {
+                    setState(() {
+                      if (!msg.reactions.contains(emoji)) {
+                        msg.reactions.add(emoji);
+                      }
+                    });
+                    Navigator.pop(context);
+                    if (msg.id != null) {
+                      await ApiService.patch('/messages/${msg.id}/reactions', {'reactions': msg.reactions});
+                    }
+                  },
+                  child: Text(emoji, style: const TextStyle(fontSize: 24)),
+                )).toList(),
+              ),
+            ),
+            const Divider(),
+            if (msg.isMe)
+              ListTile(
+                leading: const Icon(Icons.edit, color: Colors.blue),
+                title: const Text('Modifier'),
+                onTap: () {
+                  Navigator.pop(context);
+                  _controller.text = msg.text;
+                  setState(() => _editingMessageId = msg.id);
+                },
+              ),
+            ListTile(
+              leading: const Icon(Icons.delete, color: Colors.red),
+              title: const Text('Supprimer'),
+              onTap: () async {
+                setState(() => _messages.removeAt(index));
+                Navigator.pop(context);
+                ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Message supprimé')));
+                if (msg.id != null) {
+                  await ApiService.delete('/messages/${msg.id}');
+                }
+              },
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  String _formatTime(String? isoDate) {
+    if (isoDate == null) return '';
+    try {
+      final date = DateTime.parse(isoDate).toLocal();
+      return '${date.hour.toString().padLeft(2, '0')}:${date.minute.toString().padLeft(2, '0')}';
+    } catch (e) {
+      return '';
+    }
   }
 
   @override
@@ -477,10 +684,37 @@ class _ChatPageState extends State<_ChatPage> {
     final content = text ?? _controller.text.trim();
     if (content.isEmpty && mediaUrl == null) return;
 
+    if (_editingMessageId != null) {
+      final msgIndex = _messages.indexWhere((m) => m.id == _editingMessageId);
+      if (msgIndex != -1) {
+        setState(() {
+          _messages[msgIndex] = ChatMessage(
+            id: _editingMessageId,
+            text: content,
+            mediaUrl: _messages[msgIndex].mediaUrl,
+            mediaType: _messages[msgIndex].mediaType,
+            isMe: true,
+            time: _messages[msgIndex].time,
+            reactions: _messages[msgIndex].reactions,
+          );
+        });
+        
+        try {
+          await ApiService.patch('/messages/$_editingMessageId', {'contenu': content});
+        } catch (e) {
+          print('Error updating message: $e');
+        }
+      }
+      setState(() => _editingMessageId = null);
+      _controller.clear();
+      return;
+    }
+
     final currentUserId = widget.currentUserId;
     if (currentUserId.isEmpty) return;
 
-    final newMessage = _ChatMessage(
+    final newMessageIndex = _messages.length;
+    final newMessage = ChatMessage(
       text: content,
       mediaUrl: mediaUrl,
       mediaType: mediaType,
@@ -507,8 +741,18 @@ class _ChatPageState extends State<_ChatPage> {
         'media_type': mediaType,
       };
       final response = await ApiService.post('/messages', body);
-      if (response.statusCode != 201) {
-        print('Failed to send message: ${response.body}');
+      if (response.statusCode == 201) {
+        final resData = jsonDecode(response.body);
+        setState(() {
+          _messages[newMessageIndex] = ChatMessage(
+            id: resData['id'].toString(),
+            text: content,
+            mediaUrl: mediaUrl,
+            mediaType: mediaType,
+            isMe: true,
+            time: newMessage.time,
+          );
+        });
       }
     } catch (e) {
       print('Error sending message: $e');
@@ -556,17 +800,22 @@ class _ChatPageState extends State<_ChatPage> {
         final path = await _audioRecorder.stop();
         setState(() => _isRecording = false);
         if (path != null) {
-          final url = await _uploadFile(File(path));
-          if (url != null) {
-            _send(mediaUrl: url, mediaType: 'audio');
+          final file = File(path);
+          if (await file.exists() && await file.length() > 0) {
+            final url = await _uploadFile(file);
+            if (url != null) {
+              _send(mediaUrl: url, mediaType: 'audio');
+            }
+          } else {
+            print('Recording file is empty or missing');
           }
         }
       } else {
         if (await _audioRecorder.hasPermission()) {
-          final directory = await getApplicationDocumentsDirectory();
+          final directory = await getTemporaryDirectory();
           final path = '${directory.path}/audio_${DateTime.now().millisecondsSinceEpoch}.m4a';
           
-          await _audioRecorder.start(const RecordConfig(), path: path);
+          await _audioRecorder.start(const RecordConfig(encoder: AudioEncoder.aacLc), path: path);
           setState(() {
             _isRecording = true;
             _recordingPath = path;
@@ -643,9 +892,14 @@ class _ChatPageState extends State<_ChatPage> {
                         ],
                       ),
                     ),
-                    IconButton(
+                    PopupMenuButton<String>(
                       icon: const Icon(Icons.more_vert, color: Colors.white),
-                      onPressed: () {},
+                      onSelected: (v) => _handleHeaderAction(v),
+                      itemBuilder: (context) => [
+                        const PopupMenuItem(value: 'info', child: Text('Infos')),
+                        const PopupMenuItem(value: 'clear', child: Text('Vider la discussion')),
+                        const PopupMenuItem(value: 'block', child: Text('Bloquer', style: TextStyle(color: Colors.red))),
+                      ],
                     ),
                   ],
                 ),
@@ -672,11 +926,19 @@ class _ChatPageState extends State<_ChatPage> {
                       controller: _scroll,
                       padding: const EdgeInsets.fromLTRB(12, 16, 12, 12),
                       itemCount: _messages.length,
-                      itemBuilder: (context, i) => _Bubble(msg: _messages[i]),
+                      itemBuilder: (context, i) => GestureDetector(
+                        onLongPress: () => _showMessageActions(_messages[i], i),
+                        child: _Bubble(msg: _messages[i]),
+                      ),
                     ),
                   ),
                 ),
               ),
+              if (_isLoading)
+                const LinearProgressIndicator(
+                  backgroundColor: Colors.transparent,
+                  color: Colors.green,
+                ),
 
               // Input bar
               Container(
@@ -771,7 +1033,7 @@ class _ChatPageState extends State<_ChatPage> {
 }
 
 class _Bubble extends StatelessWidget {
-  final _ChatMessage msg;
+  final ChatMessage msg;
   const _Bubble({required this.msg});
 
   @override
@@ -833,12 +1095,31 @@ class _Bubble extends StatelessWidget {
                 ),
               ),
             const SizedBox(height: 3),
-            Text(
-              msg.time,
-              style: TextStyle(
-                color: msg.isMe ? Colors.white70 : Colors.grey,
-                fontSize: 10,
-              ),
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  msg.time,
+                  style: TextStyle(
+                    color: msg.isMe ? Colors.white70 : Colors.grey,
+                    fontSize: 10,
+                  ),
+                ),
+                if (msg.reactions.isNotEmpty) ...[
+                  const SizedBox(width: 4),
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+                    decoration: BoxDecoration(
+                      color: Colors.white24,
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: Text(
+                      msg.reactions.join(''),
+                      style: const TextStyle(fontSize: 10),
+                    ),
+                  ),
+                ],
+              ],
             ),
           ],
         ),
@@ -884,11 +1165,40 @@ class _AudioPlayerWidgetState extends State<_AudioPlayerWidget> {
 
   void _togglePlay() async {
     if (_isPlaying) {
-      await _player.pause();
-    } else {
-      await _player.play(UrlSource(widget.url));
+      try {
+        await _player.pause();
+        if (mounted) setState(() => _isPlaying = false);
+      } catch (e) {
+        print("Pause error: $e");
+      }
+      return;
     }
-    if (mounted) setState(() => _isPlaying = !_isPlaying);
+
+    try {
+      Source source = widget.url.startsWith('http') 
+          ? UrlSource(widget.url) 
+          : DeviceFileSource(widget.url);
+
+      print("Attempting to play: ${widget.url}");
+      
+      // Reset player state to avoid internal "Bad state" errors
+      await _player.stop();
+      await _player.setSource(source);
+      
+      // Small delay to allow the native side to initialize
+      await Future.delayed(const Duration(milliseconds: 200));
+      
+      await _player.resume();
+      if (mounted) setState(() => _isPlaying = true);
+    } catch (e) {
+      print("Audio player error for ${widget.url}: $e");
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Erreur de lecture: $e'))
+        );
+        setState(() => _isPlaying = false);
+      }
+    }
   }
 
   @override
@@ -931,7 +1241,9 @@ class _AudioPlayerWidgetState extends State<_AudioPlayerWidget> {
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 8),
                   child: Text(
-                    _formatDuration(_position),
+                    _duration == Duration.zero 
+                        ? (_isPlaying ? 'Lecture en cours...' : 'Chargement...') 
+                        : _formatDuration(_position),
                     style: TextStyle(
                       fontSize: 9,
                       color: widget.isMe ? Colors.white70 : Colors.grey[600],
