@@ -3,8 +3,10 @@ import 'package:flutter/services.dart';
 import 'package:pfe_app/screens/auth/login_screen.dart';
 import 'package:pfe_app/services/api_service.dart';
 import 'dart:convert';
-import 'package:pfe_app/services/auth_service.dart';
 import 'package:pfe_app/config/api_config.dart';
+import 'package:provider/provider.dart';
+import 'package:pfe_app/provider/auth_provider.dart';
+import 'package:pfe_app/provider/sortie_provider.dart';
 
 // ─── Global dark-mode notifier (single source of truth) ──────────────────────
 final themeModeNotifier = ValueNotifier<ThemeMode>(ThemeMode.light);
@@ -32,26 +34,27 @@ class _ProfileState extends State<Profile> {
   }
 
   Future<void> _loadUser() async {
-    final user = await AuthService.getCurrentUser();
+    final authProvider = context.read<AuthProvider>();
+    final user = authProvider.user;
+
+    if (user == null) return;
 
     int count = 0;
     try {
-      final response = await ApiService.get('/sorties');
-      if (response.statusCode == 200) {
-        final List<dynamic> data = jsonDecode(response.body);
-        count = data
-            .where(
-              (s) => s['organisateur_id'].toString() == user['id'].toString(),
-            )
-            .length;
+      final sorties = context.read<SortieProvider>().sorties;
+      if (sorties.isEmpty) {
+        await context.read<SortieProvider>().fetchSorties();
       }
+      count = context.read<SortieProvider>().sorties
+          .where((s) => s.organizerId?.toString() == user.id.toString())
+          .length;
     } catch (_) {}
 
     int photosCount = 0;
     String? photoUrl;
     try {
       final responsePhotos = await ApiService.get(
-        '/photos?user_id=${user['id']}',
+        '/photos?user_id=${user.id}',
       );
       if (responsePhotos.statusCode == 200) {
         final List<dynamic> photosData = jsonDecode(responsePhotos.body);
@@ -64,9 +67,9 @@ class _ProfileState extends State<Profile> {
 
     if (mounted) {
       setState(() {
-        userName = user['name'] ?? 'Utilisateur';
-        userEmail = user['email'] ?? '';
-        userRole = user['role'] ?? 'user';
+        userName = user.name;
+        userEmail = user.email;
+        userRole = user.role;
         userPhotoUrl = photoUrl;
         _sortiesCount = count;
         _photosCount = photosCount;
@@ -386,13 +389,15 @@ class _ProfileState extends State<Profile> {
               if (newUrl.isEmpty) return;
               // Save the new photo URL to the backend
               try {
-                final user = await AuthService.getCurrentUser();
-                final userId = user['id'];
-                await ApiService.post('/photos', {
-                  'user_id': userId,
-                  'url': newUrl,
-                  'caption': 'Photo de profil',
-                });
+                final auth = context.read<AuthProvider>();
+                final userId = auth.user?.id;
+                if (userId != null) {
+                  await ApiService.post('/photos', {
+                    'user_id': userId,
+                    'url': newUrl,
+                    'caption': 'Photo de profil',
+                  });
+                }
               } catch (_) {}
               setState(() => userPhotoUrl = newUrl);
               if (mounted) {
@@ -426,7 +431,7 @@ class _ProfileState extends State<Profile> {
           ),
           TextButton(
             onPressed: () async {
-              await AuthService.logout();
+              await context.read<AuthProvider>().logout();
               if (context.mounted) {
                 Navigator.pushAndRemoveUntil(
                   context,
@@ -473,9 +478,12 @@ class _ChangePasswordPageState extends State<ChangePasswordPage> {
     if (!_formKey.currentState!.validate()) return;
     setState(() => _isLoading = true);
     try {
-      final user = await AuthService.getCurrentUser();
+      final auth = context.read<AuthProvider>();
+      final user = auth.user;
+      if (user == null) return;
+
       final response = await ApiService.post('/auth/change-password', {
-        'email': user['email'],
+        'email': user.email,
         'currentPassword': _currentCtrl.text.trim(),
         'newPassword': _newCtrl.text.trim(),
       });
@@ -669,8 +677,9 @@ class _HistoriqueSortiesPageState extends State<HistoriqueSortiesPage> {
 
   Future<void> _fetchHistorique() async {
     try {
-      final user = await AuthService.getCurrentUser();
-      if (user['id'] == null) {
+      final auth = context.read<AuthProvider>();
+      final user = auth.user;
+      if (user == null) {
         setState(() {
           _error = "Utilisateur non connecté";
           _isLoading = false;
@@ -683,7 +692,7 @@ class _HistoriqueSortiesPageState extends State<HistoriqueSortiesPage> {
         final List<dynamic> allSorties = jsonDecode(response.body);
         final userSorties = allSorties
             .where(
-              (s) => s['organisateur_id'].toString() == user['id'].toString(),
+              (s) => s['organisateur_id'].toString() == user.id.toString(),
             )
             .toList();
         setState(() {
@@ -842,8 +851,9 @@ class _MesPhotosPageState extends State<MesPhotosPage> {
 
   Future<void> _fetchPhotos() async {
     try {
-      final user = await AuthService.getCurrentUser();
-      if (user['id'] == null) {
+      final auth = context.read<AuthProvider>();
+      final user = auth.user;
+      if (user == null) {
         setState(() {
           _error = "Utilisateur non connecté";
           _isLoading = false;
@@ -851,7 +861,7 @@ class _MesPhotosPageState extends State<MesPhotosPage> {
         return;
       }
 
-      final response = await ApiService.get('/photos?user_id=${user['id']}');
+      final response = await ApiService.get('/photos?user_id=${user.id}');
       if (response.statusCode == 200) {
         setState(() {
           _photos = jsonDecode(response.body);

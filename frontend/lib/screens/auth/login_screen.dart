@@ -1,14 +1,14 @@
-import 'package:flutter/material.dart'; //mta3 design
-import 'package:pfe_app/controllers/auth_controller.dart'; //mta3 controller mta3 login 
-import 'package:pfe_app/core/utils/app_utils.dart'; //mta3 utils li fih validation mta3 email w affichage mta3 snack bar
+import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+import 'package:pfe_app/provider/auth_provider.dart';
+import 'package:pfe_app/core/utils/app_utils.dart';
 import 'package:pfe_app/screens/auth/forgetpass.dart'; 
 import 'package:pfe_app/screens/auth/register_screen.dart';
 import 'package:pfe_app/screens/navigation/navigation.dart';
 import 'package:pfe_app/screens/navigation/navigation_guide_camping.dart';
 import 'package:pfe_app/screens/navigation/navigation_guide_sortie.dart';
-import 'package:pfe_app/services/auth_service.dart'; //mta3 service mta3 auth li fih fonction getCurrentUser li na3mlou biha role mta3 user ba3d login
-import 'package:pfe_app/widgets/buttons/custom_button.dart'; //mta3 bouton mta3 login
-import 'package:pfe_app/widgets/input/custom_input.dart'; //mta3 input mta3 email w password
+import 'package:pfe_app/widgets/buttons/custom_button.dart';
+import 'package:pfe_app/widgets/input/custom_input.dart';
 
 class Login extends StatefulWidget {
   const Login({super.key});
@@ -31,61 +31,54 @@ class _LoginState extends State<Login> {
     super.dispose(); // dispose mta3 state mta3 login
   }
 
-  Future<void> _handleLogin() async { //fonction li bech n7ebou n3mlouha waqt li user y3ml click 3la bouton mta3 login w bech t9oum b validation mta3 form w ba3d t9oum b login process w redirection 7asb role mta3 user
-    if (!_formKey.currentState!.validate()) return; // validation mta3 form, ki ykoun 7aja ghalta f email wala password, validation t9oum b affichage mta3 message tahta input li fih l'erreur w ma t5allich user ykml login process hata y9oum b correction l'erreur
+  Future<void> _handleLogin() async {
+    if (!_formKey.currentState!.validate()) return;
 
-    setState(() => isLoading = true); // waqt li user y3ml click 3la login, n7ebou nwarriwou loading indicator 3la bouton mta3 login w n5alih yesta3mlouh 7ata ykml login process, bech n3mlou setState w nbadlou isLoading l true bech nwarriwou loading indicator
+    final authProvider = context.read<AuthProvider>();
 
-    try { // bech n7ebou n3mlou try catch bech nhandlei les erreurs li t9oum biha login process, ki ykoun 7aja ghalta f login process, catch t9oum b affichage mta3 message tahta bouton mta3 login w t5allich user y3rf chnouwa li sar ghalta
-      final result = await AuthController.instance.login( // bech n7ebou n3mlou login process, bech n3mlou call l fonction login li fi AuthController w n3tiwha email w password li user 3mlhom input, w resultat mta3 login process ykoun f result, ki ykoun login successful, result['success'] t9oum b true w result['message'] t9oum b message tahta bouton mta3 login, ki ykoun login failed, result['success'] t9oum b false w result['message'] t9oum b message tahta bouton mta3 login li fih l'erreur
-        controllerEmail.text.trim(), // email li user 3mlou input, bech n3mlou trim bech n7aydou les espaces li ykounou 7awlou email 
-        controllerPassword.text, // password li user 3mlou input, ma n7awlouhouch trim bech n5alih kif ma howa, 7ata les espaces li ykounou 7awlou password
-      );
+    final result = await authProvider.login(
+      controllerEmail.text.trim(),
+      controllerPassword.text,
+    );
 
-      if (result['success']) {
-        final currentUser = await AuthService.getCurrentUser(); // ba3d login successful, bech n3mlou call l fonction getCurrentUser li fi AuthService bech n7awlou njiwou role mta3 user li 3ml login w n5alih f currentUser, currentUser t9oum b map li fih les informations mta3 user li 3ml login, ki ykoun 7aja ghalta f getCurrentUser, currentUser t9oum b null
-        final role = currentUser['role'];
+    if (result['success']) {
+      final user = authProvider.user;
+      final role = user?.role;
 
-        print("Role from SharedPreferences: '$role'");
-
-        if (mounted) { // bech n7ebou n3mlou redirection 7asb role mta3 user
-        final normalizedRole = role?.trim().toLowerCase(); // nahi espaces w y7awel role l lowercase
-          if (normalizedRole == 'user') { 
-            Navigator.pushReplacement(
-              context,
-              MaterialPageRoute(builder: (_) => const Navigation()),
-            );
-          } else if (normalizedRole == 'guide_camping') {
+      if (mounted) {
+        final normalizedRole = role?.trim().toLowerCase();
+        if (normalizedRole == 'user') {
+          Navigator.pushReplacement(
+            context,
+            MaterialPageRoute(builder: (_) => const Navigation()),
+          );
+        } else if (normalizedRole == 'guide') {
+          if (user?.siteId != null) {
             Navigator.pushReplacement(
               context,
               MaterialPageRoute(builder: (_) => const NavigationGuideCamping()),
             );
-          } else if (normalizedRole == 'guide_sortie') {
+          } else if (user?.sortieId != null) {
             Navigator.pushReplacement(
               context,
               MaterialPageRoute(builder: (_) => const NavigationGuideSortie()),
             );
+          } else {
+            Navigator.pushReplacement(
+              context,
+              MaterialPageRoute(builder: (_) => const Navigation()),
+            );
           }
         }
-      } else {
-        if (mounted) { // ki ykoun login failed, bech n7ebou nwarriwou message tahta bouton mta3 login li fih l'erreur, bech n3mlou check 3la mounted bech n5alih yesta3mlou context w nwarriwou snack bar, ki ykoun widget ma mountach, ma n5alihouch yesta3mlou context w ma nwarriwouch snack bar bech navoidou les erreurs li t9oum biha context 
-          AppUtils.showSnackBar( 
-            context,
-            result['message'] ?? "Email ou mot de passe invalide",
-            isError: true,
-          );
-        }
       }
-    } catch (e) { // exeption
+    } else {
       if (mounted) {
         AppUtils.showSnackBar(
           context,
-          "Une erreur est survenue",
+          result['message'] ?? "Email ou mot de passe invalide",
           isError: true,
         );
       }
-    } finally { 
-      if (mounted) setState(() => isLoading = false); 
     }
   }
 
@@ -169,7 +162,7 @@ class _LoginState extends State<Login> {
                 const SizedBox(height: 20),
                 AppPrimaryButton(
                   text: "Se connecter",
-                  isLoading: isLoading,
+                  isLoading: context.watch<AuthProvider>().isLoading,
                   onPressed: _handleLogin,
                 ),
                 const SizedBox(height: 25),

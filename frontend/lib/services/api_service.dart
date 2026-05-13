@@ -66,4 +66,25 @@ class ApiService { //service mta3 api li fih les fonctions mta3 get, post, put, 
     var streamedResponse = await request.send();
     return await http.Response.fromStream(streamedResponse);
   }
+
+  // Evaluation Methods
+  static Future<http.Response> getEvaluations(String type, int id) async {
+    return await get('/evaluations/$type/$id');
+  }
+
+  static Future<http.Response> submitEvaluation({
+    required int userId,
+    int? siteId,
+    int? sortieId,
+    required int note,
+    String? commentaire,
+  }) async {
+    return await post('/evaluations', {
+      'user_id': userId,
+      'site_id': siteId,
+      'sortie_id': sortieId,
+      'note': note,
+      'commentaire': commentaire,
+    });
+  }
 }

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:pfe_app/services/api_service.dart';
-import 'package:pfe_app/services/auth_service.dart';
+import 'package:provider/provider.dart';
+import 'package:pfe_app/provider/auth_provider.dart';
 import 'dart:convert';
 
 class ProgramScreen extends StatefulWidget {
@@ -24,8 +25,8 @@ class _ProgramScreenState extends State<ProgramScreen> {
   Future<void> _loadData() async {
     setState(() => _isLoading = true);
     try {
-      final user = await AuthService.getCurrentUser();
-      _assignedSortieId = user['sortie_id'];
+      final auth = context.read<AuthProvider>();
+      _assignedSortieId = auth.user?.sortieId?.toString();
 
       if (_assignedSortieId != null) {
         final response = await ApiService.get('/programme/$_assignedSortieId');

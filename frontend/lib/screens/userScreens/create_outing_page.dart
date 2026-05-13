@@ -1,8 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+import 'package:pfe_app/provider/auth_provider.dart';
+import 'package:pfe_app/provider/sortie_provider.dart';
 import 'package:pfe_app/widgets/input/custom_input.dart';
 import 'package:pfe_app/widgets/buttons/custom_button.dart';
-import 'package:pfe_app/services/api_service.dart';
-import 'package:pfe_app/services/auth_service.dart';
 
 class CreateOutingPage extends StatefulWidget {
   const CreateOutingPage({super.key});
@@ -72,80 +73,73 @@ class _CreateOutingPageState extends State<CreateOutingPage> {
         return;
       }
 
-      setState(() => _isSubmitting = true);
-      try {
-        final user = await AuthService.getCurrentUser();
-        final String? userId = user['id'];
+      final authProvider = context.read<AuthProvider>();
+      final sortieProvider = context.read<SortieProvider>();
+      final userId = authProvider.user?.id;
 
-        if (userId == null) {
-          throw Exception('Utilisateur non connecté');
-        }
+      if (userId == null) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Utilisateur non connecté')),
+        );
+        return;
+      }
 
-        final String dateStr =
-            "${_selectedDate!.year}-${_selectedDate!.month.toString().padLeft(2, '0')}-${_selectedDate!.day.toString().padLeft(2, '0')}";
-        final String timeStr =
-            "${_selectedTime!.hour.toString().padLeft(2, '0')}:${_selectedTime!.minute.toString().padLeft(2, '0')}:00";
+      final String dateStr =
+          "${_selectedDate!.year}-${_selectedDate!.month.toString().padLeft(2, '0')}-${_selectedDate!.day.toString().padLeft(2, '0')}";
+      final String timeStr =
+          "${_selectedTime!.hour.toString().padLeft(2, '0')}:${_selectedTime!.minute.toString().padLeft(2, '0')}:00";
 
-        final response = await ApiService.post('/sorties', {
-          'titre': _titleCtrl.text,
-          'organisateur_id': int.parse(userId),
-          'localisation': _locationCtrl.text,
-          'date_sortie': dateStr,
-          'heure': timeStr,
-          'max_participants': _maxParticipants,
-          'description': _descCtrl.text,
-          'status': 'upcoming',
-          'images': _imageCtrls.map((c) => c.text).where((t) => t.isNotEmpty).toList(),
-        });
+      final success = await sortieProvider.createSortie({
+        'titre': _titleCtrl.text,
+        'organisateur_id': userId,
+        'localisation': _locationCtrl.text,
+        'date_sortie': dateStr,
+        'heure': timeStr,
+        'max_participants': _maxParticipants,
+        'description': _descCtrl.text,
+        'status': 'upcoming',
+        'images': _imageCtrls.map((c) => c.text).where((t) => t.isNotEmpty).toList(),
+      });
 
-        if (response.statusCode == 201 || response.statusCode == 200) {
-          if (mounted) {
-            setState(() => _isSubmitting = false);
-            showDialog(
-              context: context,
-              builder: (_) => AlertDialog(
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(20),
-                ),
-                title: Row(
-                  children: [
-                    Icon(Icons.check_circle, color: Colors.green[700]),
-                    const SizedBox(width: 8),
-                    const Text('Sortie créée !'),
-                  ],
-                ),
-                content: Text(
-                  'Votre sortie "${_titleCtrl.text}" a été créée avec succès.\nElle est maintenant visible par la communauté.',
-                ),
-                actions: [
-                  ElevatedButton(
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: Colors.green[700],
-                      foregroundColor: Colors.white,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(10),
-                      ),
-                    ),
-                    onPressed: () {
-                      Navigator.pop(context);
-                      Navigator.pop(context, true); // Return true to refresh list
-                    },
-                    child: const Text('OK'),
+      if (success && mounted) {
+        showDialog(
+          context: context,
+          builder: (_) => AlertDialog(
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(20),
+            ),
+            title: Row(
+              children: [
+                Icon(Icons.check_circle, color: Colors.green[700]),
+                const SizedBox(width: 8),
+                const Text('Sortie créée !'),
+              ],
+            ),
+            content: Text(
+              'Votre sortie "${_titleCtrl.text}" a été créée avec succès.\nElle est maintenant visible par la communauté.',
+            ),
+            actions: [
+              ElevatedButton(
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: Colors.green[700],
+                  foregroundColor: Colors.white,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(10),
                   ),
-                ],
+                ),
+                onPressed: () {
+                  Navigator.pop(context);
+                  Navigator.pop(context, true);
+                },
+                child: const Text('OK'),
               ),
-            );
-          }
-        } else {
-          throw Exception('Erreur serveur: ${response.statusCode}');
-        }
-      } catch (e) {
-        if (mounted) {
-          setState(() => _isSubmitting = false);
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text('Erreur: $e')),
-          );
-        }
+            ],
+          ),
+        );
+      } else if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Erreur: ${sortieProvider.error}')),
+        );
       }
     }
   }
@@ -474,7 +468,7 @@ class _CreateOutingPageState extends State<CreateOutingPage> {
                         AppPrimaryButton(
                           text: 'Créer la sortie',
                           onPressed: _submit,
-                          isLoading: _isSubmitting,
+                          isLoading: context.watch<SortieProvider>().isLoading,
                           color: Colors.green[700],
                         ),
                       ],

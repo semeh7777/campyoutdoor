@@ -8,7 +8,9 @@ router.get('/', async (req, res) => {
     try {
         const query = `
       SELECT s.*, u.nom as organisateur_nom,
-             (SELECT COUNT(*) FROM sortie_participants sp WHERE sp.sortie_id = s.id) AS participants
+             (SELECT COUNT(*) FROM sortie_participants sp WHERE sp.sortie_id = s.id) AS participants,
+             (SELECT COALESCE(AVG(note), 0) FROM evaluations e WHERE e.sortie_id = s.id) AS avg_rating,
+             (SELECT COUNT(*) FROM evaluations e WHERE e.sortie_id = s.id) AS review_count
       FROM sorties s 
       JOIN users u ON s.organisateur_id = u.id 
       ORDER BY s.date_sortie DESC
@@ -27,7 +29,9 @@ router.get('/:id', async (req, res) => {
     try {
         const query = `
       SELECT s.*, u.nom as organisateur_nom,
-             (SELECT COUNT(*) FROM sortie_participants sp WHERE sp.sortie_id = s.id) AS participants
+             (SELECT COUNT(*) FROM sortie_participants sp WHERE sp.sortie_id = s.id) AS participants,
+             (SELECT COALESCE(AVG(note), 0) FROM evaluations e WHERE e.sortie_id = s.id) AS avg_rating,
+             (SELECT COUNT(*) FROM evaluations e WHERE e.sortie_id = s.id) AS review_count
       FROM sorties s 
       JOIN users u ON s.organisateur_id = u.id 
       WHERE s.id = ?

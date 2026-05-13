@@ -1,7 +1,8 @@
 import 'package:flutter/material.dart';
 import 'dart:convert';
 import 'package:pfe_app/services/api_service.dart';
-import 'package:pfe_app/services/auth_service.dart';
+import 'package:provider/provider.dart';
+import 'package:pfe_app/provider/auth_provider.dart';
 import 'package:pfe_app/widgets/input/custom_input.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:record/record.dart';
@@ -67,12 +68,13 @@ class _MessagesState extends State<Messages> {
   }
 
   Future<void> _loadMessages() async {
-    final user = await AuthService.getCurrentUser();
-    final userId = user['id'];
+    final auth = context.read<AuthProvider>();
+    final user = auth.user;
+    final userId = user?.id;
 
     if (mounted) {
       setState(() {
-        _currentUserId = userId;
+        _currentUserId = userId?.toString();
       });
     }
 

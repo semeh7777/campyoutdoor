@@ -1,7 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:pfe_app/models/materiel_model.dart';
 import 'package:pfe_app/services/api_service.dart';
-import 'package:pfe_app/services/auth_service.dart';
+import 'package:provider/provider.dart';
+import 'package:pfe_app/provider/auth_provider.dart';
 import 'dart:convert';
 import 'package:intl/intl.dart';
 import 'package:pfe_app/config/api_config.dart';
@@ -90,12 +91,13 @@ class _MaterielsListScreenState extends State<MaterielsListScreen> {
             ElevatedButton(
               onPressed: (startDate == null || endDate == null) ? null : () async {
                 final qty = int.tryParse(qtyController.text) ?? 1;
-                final user = await AuthService.getCurrentUser();
+                final auth = context.read<AuthProvider>();
+                final user = auth.user;
                 final days = endDate!.difference(startDate!).inDays + 1;
                 final totalPrice = mat.prixLocation * days * qty;
 
                 final data = {
-                  'user_id': user['id'],
+                  'user_id': user?.id,
                   'materiel_id': mat.id,
                   'date_debut': DateFormat('yyyy-MM-dd').format(startDate!),
                   'date_fin': DateFormat('yyyy-MM-dd').format(endDate!),
@@ -118,25 +120,7 @@ class _MaterielsListScreenState extends State<MaterielsListScreen> {
     );
   }
 
-  String normalizeUrl(String url) {
-    if (url.isEmpty) return '';
-
-    String cleanUrl = url.trim().replaceAll('"', '').replaceAll("'", "");
-
-    if (cleanUrl.startsWith('http')) {
-      if (cleanUrl.contains('localhost') || cleanUrl.contains('127.0.0.1')) {
-        return cleanUrl.replaceAll('localhost', '10.0.2.2').replaceAll('127.0.0.1', '10.0.2.2');
-      }
-      return cleanUrl;
-    }
-
-    // Prepend media base URL for relative paths
-    final baseUrl = ApiConfig.mediaBaseUrl;
-    if (cleanUrl.startsWith('/')) {
-      return '$baseUrl$cleanUrl';
-    }
-    return '$baseUrl/$cleanUrl';
-  }
+  String normalizeUrl(String url) => ApiConfig.normalizeUrl(url);
 
   void _showMaterielDetails(Materiel mat) {
     int currentImageIndex = 0;

@@ -1,167 +1,22 @@
 import 'package:flutter/material.dart';
-import 'package:pfe_app/services/auth_service.dart';
-import 'package:pfe_app/screens/userScreens/explore_page.dart';
-import 'package:pfe_app/services/api_service.dart';
+import 'package:pfe_app/provider/payment_provider.dart';
+import 'package:provider/provider.dart';
+import 'package:pfe_app/provider/site_provider.dart';
+import 'package:pfe_app/models/site_model.dart';
 import 'package:pfe_app/config/api_config.dart';
-import 'dart:convert';
+import 'package:pfe_app/screens/userScreens/explore_page.dart';
 import 'package:flutter/foundation.dart';
 import 'package:pfe_app/widgets/input/custom_input.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:pfe_app/screens/userScreens/stripe_payment_page.dart';
+import 'package:pfe_app/provider/auth_provider.dart';
+import 'package:pfe_app/widgets/evaluation_section.dart';
 
 // ─────────────────────────────────────────────
 //  Data model
 // ─────────────────────────────────────────────
-class CampingSite {
-  final int id;
-  final String name;
-  final String location;
-  final String description;
-  final double rating;
-  final int capacity;
-  final int reservationsCount;
-  final double pricePerNight;
-  final List<String> tags;
-  final List<String> images;
-  final IconData icon;
-  final Color iconColor;
-
-  const CampingSite({
-    required this.id,
-    required this.name,
-    required this.location,
-    required this.description,
-    required this.rating,
-    required this.capacity,
-    required this.reservationsCount,
-    required this.pricePerNight,
-    required this.tags,
-    required this.images,
-    required this.icon,
-    required this.iconColor,
-  });
-
-  factory CampingSite.fromJson(Map<String, dynamic> json) {
-    // Determine icon and color based on name/tags keywords
-    IconData icon = Icons.terrain;
-    Color color = Colors.brown;
-    final nameLower = (json['nom'] ?? '').toString().toLowerCase();
-
-    // Parse tags (equipements)
-    List<String> tags = [];
-    if (json['equipements'] != null) {
-      if (json['equipements'] is String) {
-        try {
-          final decoded = jsonDecode(json['equipements']);
-          if (decoded is List) {
-            tags = decoded.map((e) => e.toString()).toList();
-          }
-        } catch (_) {
-          // If it's a simple comma-separated string
-          tags = [json['equipements'].toString()];
-        }
-      } else if (json['equipements'] is List) {
-        tags = (json['equipements'] as List).map((e) => e.toString()).toList();
-      }
-    }
-
-    final allTextLower = nameLower + tags.join(' ').toLowerCase();
-
-    // Parse images
-    List<String> images = [];
-    if (json['images'] != null) {
-      if (json['images'] is String) {
-        try {
-          final decoded = jsonDecode(json['images']);
-          if (decoded is List) {
-            images = decoded.map((e) => e.toString()).toList();
-          }
-        } catch (_) {
-          // Fallback to comma separated
-          images = json['images']
-              .toString()
-              .split(',')
-              .map((e) => e.trim())
-              .where((e) => e.isNotEmpty)
-              .toList();
-        }
-      } else if (json['images'] is List) {
-        images = (json['images'] as List).map((e) => e.toString()).toList();
-      }
-    }
-
-    if (allTextLower.contains('plage') || allTextLower.contains('mer')) {
-      icon = Icons.beach_access;
-      color = Colors.blue;
-    } else if (allTextLower.contains('désert') ||
-        allTextLower.contains('sahara')) {
-      icon = Icons.wb_sunny;
-      color = Colors.orange;
-    } else if (allTextLower.contains('forêt') ||
-        allTextLower.contains('bois')) {
-      icon = Icons.forest;
-      color = Colors.green;
-    } else if (allTextLower.contains('lac') || allTextLower.contains('eau')) {
-      icon = Icons.water;
-      color = Colors.lightBlue;
-    } else if (allTextLower.contains('nature') ||
-        allTextLower.contains('parc')) {
-      icon = Icons.park;
-      color = Colors.teal;
-    }
-
-    return CampingSite(
-      id: json['id'] ?? 0,
-      name: json['nom'] ?? 'Inconnu',
-      location: json['localisation'] ?? 'Inconnu',
-      description: json['description'] ?? '',
-      rating: double.tryParse(json['rating']?.toString() ?? '0.0') ?? 0.0,
-      capacity: json['capacite'] ?? 0,
-      reservationsCount:
-          int.tryParse(json['reservations_count']?.toString() ?? '0') ?? 0,
-      pricePerNight:
-          double.tryParse(json['prix_nuit']?.toString() ?? '0.0') ?? 0.0,
-      tags: tags,
-      images: images,
-      icon: icon,
-      iconColor: color,
-    );
-  }
-
-  String getFirstImageUrl() {
-    if (images.isEmpty) return '';
-    return normalizeUrl(images[0]);
-  }
-
-  String normalizeUrl(String url) {
-    if (url.isEmpty) return '';
-
-    // Clean URL
-    String cleanUrl = url.trim().replaceAll('"', '').replaceAll("'", "");
-    
-    if (cleanUrl.startsWith('http')) {
-      if (kIsWeb) return cleanUrl;
-      
-      final apiUri = Uri.parse(ApiConfig.baseUrl);
-      final host = apiUri.host;
-
-      if (cleanUrl.contains('localhost') || cleanUrl.contains('127.0.0.1')) {
-        return cleanUrl
-            .replaceAll('localhost', host)
-            .replaceAll('127.0.0.1', host);
-      }
-      return cleanUrl;
-    }
-
-    // Prepend media base URL for relative paths
-    final baseUrl = ApiConfig.mediaBaseUrl;
-    if (cleanUrl.startsWith('/')) {
-      return '$baseUrl$cleanUrl';
-    }
-    return '$baseUrl/$cleanUrl';
-  }
-}
+// CampingSite model is now SiteModel from lib/models/site_model.dart
 
 // ─────────────────────────────────────────────
 //  Main screen
@@ -178,9 +33,6 @@ class Sites extends StatefulWidget {
 class _SitesState extends State<Sites> {
   String _search = '';
   String _activeFilter = 'Tous';
-  List<CampingSite> _allSites = [];
-  bool _isLoading = true;
-  String? _error;
 
   static const _filters = [
     'Tous',
@@ -194,54 +46,21 @@ class _SitesState extends State<Sites> {
   @override
   void initState() {
     super.initState();
-    _fetchSites();
-  }
-
-  Future<void> _fetchSites() async {
-    setState(() {
-      _isLoading = true;
-      _error = null;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      context.read<SiteProvider>().fetchSites();
     });
-
-    try {
-      final user = await AuthService.getCurrentUser();
-      final assignedSiteId = user['site_id'];
-
-      final response = await ApiService.get('/sites');
-      if (response.statusCode == 200) {
-        final List<dynamic> data = jsonDecode(response.body);
-        setState(() {
-          _allSites = data.map((json) => CampingSite.fromJson(json)).toList();
-
-          if (widget.onlyAssigned) {
-            _allSites = _allSites
-                .where((s) => s.id.toString() == assignedSiteId)
-                .toList();
-          }
-
-          _isLoading = false;
-        });
-      } else {
-        setState(() {
-          _error = 'Failed to load sites: ${response.statusCode}';
-          _isLoading = false;
-        });
-      }
-    } catch (e) {
-      if (mounted) {
-        setState(() {
-          _error = 'Error connecting to server: $e';
-          _isLoading = false;
-        });
-      }
-    }
   }
 
-  List<CampingSite> get _filtered {
-    return _allSites.where((s) {
+  List<SiteModel> _getFiltered(List<SiteModel> sites, String? assignedSiteId) {
+    var filtered = sites;
+    if (widget.onlyAssigned && assignedSiteId != null) {
+      filtered = filtered.where((s) => s.id.toString() == assignedSiteId).toList();
+    }
+
+    return filtered.where((s) {
       final matchSearch =
-          s.name.toLowerCase().contains(_search.toLowerCase()) ||
-          s.location.toLowerCase().contains(_search.toLowerCase());
+          s.nom.toLowerCase().contains(_search.toLowerCase()) ||
+          (s.localisation ?? '').toLowerCase().contains(_search.toLowerCase());
       final matchFilter =
           _activeFilter == 'Tous' ||
           s.tags.any(
@@ -312,7 +131,7 @@ class _SitesState extends State<Sites> {
                       children: [
                         IconButton(
                           icon: const Icon(Icons.refresh, color: Colors.white),
-                          onPressed: _fetchSites,
+                          onPressed: () => context.read<SiteProvider>().fetchSites(),
                         ),
                         GestureDetector(
                           onTap: () {
@@ -338,14 +157,18 @@ class _SitesState extends State<Sites> {
               ),
               Padding(
                 padding: const EdgeInsets.fromLTRB(20, 4, 20, 12),
-                child: Text(
-                  _isLoading
-                      ? 'Chargement...'
-                      : '${_allSites.length} sites disponibles',
-                  style: const TextStyle(
-                    color: Color.fromARGB(255, 255, 255, 255),
-                    fontSize: 13,
-                  ),
+                child: Consumer<SiteProvider>(
+                  builder: (context, siteProvider, _) {
+                    return Text(
+                      siteProvider.isLoading
+                          ? 'Chargement...'
+                          : '${siteProvider.sites.length} sites disponibles',
+                      style: const TextStyle(
+                        color: Color.fromARGB(255, 255, 255, 255),
+                        fontSize: 13,
+                      ),
+                    );
+                  },
                 ),
               ),
 
@@ -402,19 +225,29 @@ class _SitesState extends State<Sites> {
 
               // ── Site cards ──
               Expanded(
-                child: _isLoading
-                    ? const Center(
+                child: Consumer2<SiteProvider, AuthProvider>(
+                  builder: (context, siteProvider, authProvider, _) {
+                    if (siteProvider.isLoading) {
+                      return const Center(
                         child: CircularProgressIndicator(color: Colors.white),
-                      )
-                    : _error != null
-                    ? Center(
+                      );
+                    }
+                    if (siteProvider.error != null) {
+                      return Center(
                         child: Text(
-                          _error!,
+                          siteProvider.error!,
                           style: const TextStyle(color: Colors.white),
                         ),
-                      )
-                    : _filtered.isEmpty
-                    ? const Center(
+                      );
+                    }
+
+                    final filtered = _getFiltered(
+                      siteProvider.sites,
+                      authProvider.user?.siteId?.toString(),
+                    );
+
+                    if (filtered.isEmpty) {
+                      return const Center(
                         child: Column(
                           mainAxisSize: MainAxisSize.min,
                           children: [
@@ -433,13 +266,17 @@ class _SitesState extends State<Sites> {
                             ),
                           ],
                         ),
-                      )
-                    : ListView.builder(
-                        padding: const EdgeInsets.fromLTRB(16, 0, 16, 100),
-                        itemCount: _filtered.length,
-                        itemBuilder: (context, index) =>
-                            _SiteCard(site: _filtered[index]),
-                      ),
+                      );
+                    }
+
+                    return ListView.builder(
+                      padding: const EdgeInsets.fromLTRB(16, 0, 16, 100),
+                      itemCount: filtered.length,
+                      itemBuilder: (context, index) =>
+                          _SiteCard(site: filtered[index]),
+                    );
+                  },
+                ),
               ),
             ],
           ),
@@ -453,7 +290,7 @@ class _SitesState extends State<Sites> {
 //  Site Card
 // ─────────────────────────────────────────────
 class _SiteCard extends StatelessWidget {
-  final CampingSite site;
+  final SiteModel site;
   const _SiteCard({required this.site});
 
   @override
@@ -528,7 +365,7 @@ class _SiteCard extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        site.name,
+                        site.nom,
                         style: const TextStyle(
                           fontSize: 15,
                           fontWeight: FontWeight.bold,
@@ -543,7 +380,7 @@ class _SiteCard extends StatelessWidget {
                           const SizedBox(width: 3),
                           Expanded(
                             child: Text(
-                              site.location,
+                              site.localisation ?? 'Lieu inconnu',
                               style: const TextStyle(
                                 color: Colors.grey,
                                 fontSize: 12,
@@ -559,41 +396,48 @@ class _SiteCard extends StatelessWidget {
                       Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
-                          Row(
-                            children: [
-                              ...List.generate(5, (i) {
-                                if (i < site.rating.floor()) {
-                                  return Icon(
-                                    Icons.star,
-                                    size: 14,
-                                    color: Colors.amber[600],
-                                  );
-                                } else if (i < site.rating) {
-                                  return Icon(
-                                    Icons.star_half,
-                                    size: 14,
-                                    color: Colors.amber[600],
-                                  );
-                                } else {
-                                  return Icon(
-                                    Icons.star_border,
-                                    size: 14,
-                                    color: Colors.amber[600],
-                                  );
-                                }
-                              }),
-                              const SizedBox(width: 4),
-                              Text(
-                                '${site.rating}',
-                                style: const TextStyle(
-                                  fontSize: 11,
-                                  color: Colors.grey,
+                          Flexible(
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                ...List.generate(5, (i) {
+                                  if (i < site.rating.floor()) {
+                                    return Icon(
+                                      Icons.star,
+                                      size: 14,
+                                      color: Colors.amber[600],
+                                    );
+                                  } else if (i < site.rating) {
+                                    return Icon(
+                                      Icons.star_half,
+                                      size: 14,
+                                      color: Colors.amber[600],
+                                    );
+                                  } else {
+                                    return Icon(
+                                      Icons.star_border,
+                                      size: 14,
+                                      color: Colors.amber[600],
+                                    );
+                                  }
+                                }),
+                                const SizedBox(width: 4),
+                                Flexible(
+                                  child: Text(
+                                    '${site.rating.toStringAsFixed(1)} (${site.reviewCount})',
+                                    style: const TextStyle(
+                                      fontSize: 11,
+                                      color: Colors.grey,
+                                    ),
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
                                 ),
-                              ),
-                            ],
+                              ],
+                            ),
                           ),
+                          const SizedBox(width: 8),
                           Text(
-                            '${site.pricePerNight} DT / nuit',
+                            '${site.prixNuit} DT / nuit',
                             style: TextStyle(
                               fontSize: 11,
                               fontWeight: FontWeight.bold,
@@ -611,12 +455,15 @@ class _SiteCard extends StatelessWidget {
                             color: Colors.grey,
                           ),
                           const SizedBox(width: 4),
-                          Text(
-                            '${site.reservationsCount}/${site.capacity} places',
-                            style: const TextStyle(
-                              fontSize: 11,
-                              color: Colors.grey,
-                              fontWeight: FontWeight.bold,
+                          Flexible(
+                            child: Text(
+                              '${site.reservationsCount}/${site.capacite} places',
+                              style: const TextStyle(
+                                fontSize: 11,
+                                color: Colors.grey,
+                                fontWeight: FontWeight.bold,
+                              ),
+                              overflow: TextOverflow.ellipsis,
                             ),
                           ),
                         ],
@@ -667,7 +514,7 @@ class _SiteCard extends StatelessWidget {
 //  Detail page
 // ─────────────────────────────────────────────
 class _SiteDetailPage extends StatefulWidget {
-  final CampingSite site;
+  final SiteModel site;
   const _SiteDetailPage({required this.site});
 
   @override
@@ -706,10 +553,10 @@ class _SiteDetailPageState extends State<_SiteDetailPage> {
   }
 
   Future<void> _loadUserRole() async {
-    final user = await AuthService.getCurrentUser();
+    final user = context.read<AuthProvider>().user;
     if (mounted) {
       setState(() {
-        _userRole = user['role'];
+        _userRole = user?.role;
       });
     }
   }
@@ -717,52 +564,44 @@ class _SiteDetailPageState extends State<_SiteDetailPage> {
   Future<void> _reserveSite() async {
     setState(() => _isReserving = true);
     try {
-      final user = await AuthService.getCurrentUser();
-      final userId = user['id'];
+      final authProvider = context.read<AuthProvider>();
+      final userId = authProvider.user?.id.toString();
 
       if (userId == null) {
         throw Exception('Veuillez vous reconnecter pour réserver');
       }
 
-      final response =
-          await ApiService.post('/payments/create-checkout-session', {
-            'type': 'site',
-            'id': widget.site.id,
-            'user_id': userId,
-            'amount': widget.site.pricePerNight,
-            'name': widget.site.name,
-          });
+      final checkoutUrl = await context.read<PaymentProvider>().createCheckoutSession(
+        type: 'site',
+        id: widget.site.id,
+        userId: userId,
+        amount: widget.site.prixNuit ?? 0.0,
+        name: widget.site.nom,
+      );
 
-      if (response.statusCode == 200) {
-        final data = jsonDecode(response.body);
-        final checkoutUrl = data['url'] as String;
-        if (mounted) {
-          final result = await Navigator.push(
-            context,
-            MaterialPageRoute(
-              builder: (_) => StripePaymentPage(
-                checkoutUrl: checkoutUrl,
-                successUrl: 'http://192.168.1.19:3000/api/payments/success',
-                cancelUrl: 'http://192.168.1.19:3000/api/payments/cancel',
-                itemName: widget.site.name,
-                amount: widget.site.pricePerNight,
-              ),
+      if (checkoutUrl != null && mounted) {
+        final result = await Navigator.push(
+          context,
+          MaterialPageRoute(
+            builder: (_) => StripePaymentPage(
+              checkoutUrl: checkoutUrl,
+              successUrl: ApiConfig.successUrl,
+              cancelUrl: ApiConfig.cancelUrl,
+              itemName: widget.site.nom,
+              amount: widget.site.prixNuit ?? 0.0,
+            ),
+          ),
+        );
+        if (result == true && mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('Réservation confirmée avec succès !'),
+              backgroundColor: Colors.green,
             ),
           );
-          if (result == true && mounted) {
-            ScaffoldMessenger.of(context).showSnackBar(
-              const SnackBar(
-                content: Text('Réservation confirmée avec succès !'),
-                backgroundColor: Colors.green,
-              ),
-            );
-          }
         }
       } else {
-        final errorMsg =
-            jsonDecode(response.body)['message'] ??
-            'Erreur lors de la préparation du paiement';
-        throw Exception(errorMsg);
+        throw Exception(context.read<PaymentProvider>().error ?? 'Erreur lors de la préparation du paiement');
       }
     } catch (e) {
       if (mounted) {
@@ -810,7 +649,7 @@ class _SiteDetailPageState extends State<_SiteDetailPage> {
                     const SizedBox(width: 4),
                     Expanded(
                       child: Text(
-                        widget.site.name,
+                        widget.site.nom,
                         style: const TextStyle(
                           color: Colors.white,
                           fontSize: 18,
@@ -818,13 +657,6 @@ class _SiteDetailPageState extends State<_SiteDetailPage> {
                         ),
                         overflow: TextOverflow.ellipsis,
                       ),
-                    ),
-                    IconButton(
-                      icon: const Icon(
-                        Icons.favorite_border,
-                        color: Colors.white,
-                      ),
-                      onPressed: () {},
                     ),
                   ],
                 ),
@@ -872,7 +704,7 @@ class _SiteDetailPageState extends State<_SiteDetailPage> {
                                     child: ClipRRect(
                                       borderRadius: BorderRadius.circular(24),
                                       child: Image.network(
-                                        widget.site.normalizeUrl(
+                                        ApiConfig.normalizeUrl(
                                           widget.site.images[index],
                                         ),
                                         fit: BoxFit.cover,
@@ -957,7 +789,7 @@ class _SiteDetailPageState extends State<_SiteDetailPage> {
                                 const SizedBox(width: 6),
                                 Expanded(
                                   child: Text(
-                                    widget.site.location,
+                                    widget.site.localisation ?? "Lieu inconnu",
                                     style: TextStyle(
                                       color: Colors.green[700],
                                       fontWeight: FontWeight.w500,
@@ -971,33 +803,39 @@ class _SiteDetailPageState extends State<_SiteDetailPage> {
                             // Rating row
                             Row(
                               children: [
-                                ...List.generate(5, (i) {
-                                  if (i < widget.site.rating.floor()) {
-                                    return Icon(
-                                      Icons.star,
-                                      size: 18,
-                                      color: Colors.amber[600],
-                                    );
-                                  } else if (i < widget.site.rating) {
-                                    return Icon(
-                                      Icons.star_half,
-                                      size: 18,
-                                      color: Colors.amber[600],
-                                    );
-                                  } else {
-                                    return Icon(
-                                      Icons.star_border,
-                                      size: 18,
-                                      color: Colors.amber[600],
-                                    );
-                                  }
-                                }),
+                                Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: List.generate(5, (i) {
+                                    if (i < widget.site.rating.floor()) {
+                                      return Icon(
+                                        Icons.star,
+                                        size: 18,
+                                        color: Colors.amber[600],
+                                      );
+                                    } else if (i < widget.site.rating) {
+                                      return Icon(
+                                        Icons.star_half,
+                                        size: 18,
+                                        color: Colors.amber[600],
+                                      );
+                                    } else {
+                                      return Icon(
+                                        Icons.star_border,
+                                        size: 18,
+                                        color: Colors.amber[600],
+                                      );
+                                    }
+                                  }),
+                                ),
                                 const SizedBox(width: 8),
-                                Text(
-                                  '${widget.site.rating}',
-                                  style: const TextStyle(
-                                    color: Colors.grey,
-                                    fontSize: 13,
+                                Flexible(
+                                  child: Text(
+                                    '${widget.site.rating.toStringAsFixed(1)} (${widget.site.reviewCount} avis)',
+                                    style: const TextStyle(
+                                      color: Colors.grey,
+                                      fontSize: 13,
+                                    ),
+                                    overflow: TextOverflow.ellipsis,
                                   ),
                                 ),
                               ],
@@ -1018,7 +856,7 @@ class _SiteDetailPageState extends State<_SiteDetailPage> {
                                     ),
                                     const SizedBox(width: 4),
                                     Text(
-                                      'Occupé: ${widget.site.reservationsCount} / ${widget.site.capacity}',
+                                      'Occupé: ${widget.site.reservationsCount} / ${widget.site.capacite ?? 0}',
                                       style: const TextStyle(
                                         color: Colors.grey,
                                         fontSize: 13,
@@ -1036,7 +874,7 @@ class _SiteDetailPageState extends State<_SiteDetailPage> {
                                     ),
                                     const SizedBox(width: 4),
                                     Text(
-                                      'Restant: ${widget.site.capacity - widget.site.reservationsCount}',
+                                      'Restant: ${(widget.site.capacite ?? 0) - widget.site.reservationsCount}',
                                       style: const TextStyle(
                                         color: Colors.green,
                                         fontSize: 13,
@@ -1058,7 +896,7 @@ class _SiteDetailPageState extends State<_SiteDetailPage> {
                                     ),
                                   ),
                                   child: Text(
-                                    '${widget.site.pricePerNight} DT / nuit',
+                                    '${widget.site.prixNuit ?? 0.0} DT / nuit',
                                     style: TextStyle(
                                       color: Colors.green[800],
                                       fontWeight: FontWeight.bold,
@@ -1080,8 +918,8 @@ class _SiteDetailPageState extends State<_SiteDetailPage> {
                             ),
                             const SizedBox(height: 8),
                             Text(
-                              widget.site.description.isNotEmpty
-                                  ? widget.site.description
+                              (widget.site.description != null && widget.site.description!.isNotEmpty)
+                                  ? widget.site.description!
                                   : 'Aucune description disponible pour ce site.',
                               style: const TextStyle(
                                 color: Colors.black87,
@@ -1147,7 +985,7 @@ class _SiteDetailPageState extends State<_SiteDetailPage> {
                                 borderRadius: BorderRadius.circular(16),
                                 child: FlutterMap(
                                   options: MapOptions(
-                                    initialCenter: _getLatLng(widget.site.name),
+                                    initialCenter: _getLatLng(widget.site.nom),
                                     initialZoom: 12,
                                   ),
                                   children: [
@@ -1160,7 +998,7 @@ class _SiteDetailPageState extends State<_SiteDetailPage> {
                                     MarkerLayer(
                                       markers: [
                                         Marker(
-                                          point: _getLatLng(widget.site.name),
+                                          point: _getLatLng(widget.site.nom),
                                           width: 40,
                                           height: 40,
                                           child: Icon(
@@ -1174,6 +1012,17 @@ class _SiteDetailPageState extends State<_SiteDetailPage> {
                                   ],
                                 ),
                               ),
+                            ),
+
+                            const Divider(height: 32),
+
+                            // Evaluation Section
+                            EvaluationSection(
+                              type: 'site',
+                              id: widget.site.id,
+                              onEvaluationSubmitted: () {
+                                context.read<SiteProvider>().fetchSites();
+                              },
                             ),
 
                             // Full Gallery Section
@@ -1198,7 +1047,7 @@ class _SiteDetailPageState extends State<_SiteDetailPage> {
                                     child: ClipRRect(
                                       borderRadius: BorderRadius.circular(12),
                                       child: Image.network(
-                                        widget.site.normalizeUrl(
+                                        ApiConfig.normalizeUrl(
                                           widget.site.images[i],
                                         ),
                                         fit: BoxFit.cover,
@@ -1239,7 +1088,7 @@ class _SiteDetailPageState extends State<_SiteDetailPage> {
                             onPressed:
                                 (_isReserving ||
                                     widget.site.reservationsCount >=
-                                        widget.site.capacity)
+                                        (widget.site.capacite ?? 0))
                                 ? null
                                 : _reserveSite,
                             child: _isReserving
@@ -1256,11 +1105,14 @@ class _SiteDetailPageState extends State<_SiteDetailPage> {
                                     children: [
                                       const Icon(Icons.payment, size: 22),
                                       const SizedBox(width: 8),
-                                      Text(
-                                        'Réserver & Payer ${widget.site.pricePerNight.toStringAsFixed(2)} DT/nuit',
-                                        style: const TextStyle(
-                                          fontSize: 14,
-                                          fontWeight: FontWeight.bold,
+                                      Flexible(
+                                        child: Text(
+                                          'Réserver & Payer ${(widget.site.prixNuit ?? 0.0).toStringAsFixed(2)} DT/nuit',
+                                          style: const TextStyle(
+                                            fontSize: 14,
+                                            fontWeight: FontWeight.bold,
+                                          ),
+                                          overflow: TextOverflow.ellipsis,
                                         ),
                                       ),
                                     ],
@@ -1268,7 +1120,7 @@ class _SiteDetailPageState extends State<_SiteDetailPage> {
                           ),
                         ),
                         if (widget.site.reservationsCount >=
-                            widget.site.capacity)
+                            (widget.site.capacite ?? 0))
                           Padding(
                             padding: const EdgeInsets.only(top: 8.0),
                             child: Center(

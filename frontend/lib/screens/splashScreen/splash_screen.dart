@@ -1,45 +1,61 @@
 import 'dart:async'; // nest7a9oha bech nst3mlou Timer (delay)
 import 'package:flutter/material.dart'; // Flutter UI basic widgets
 import 'package:flutter_animate/flutter_animate.dart'; // animations package
-import 'package:pfe_app/screens/onboardingScreen/onboarding_screen.dart'; // onboarding page import
+import 'package:provider/provider.dart';
+import 'package:pfe_app/provider/auth_provider.dart';
+import 'package:pfe_app/screens/navigation/navigation.dart';
+import 'package:pfe_app/screens/navigation/navigation_guide_camping.dart';
+import 'package:pfe_app/screens/navigation/navigation_guide_sortie.dart';
+import 'package:pfe_app/screens/onboardingScreen/onboarding_screen.dart';
 
-class SplashScreen extends StatefulWidget { // n3aytou class mta3 splash screen
-
-  const SplashScreen({super.key}); // constructor mta3 widget
+class SplashScreen extends StatefulWidget {
+  const SplashScreen({super.key});
 
   @override
-  State<SplashScreen> createState() => _SplashScreenState(); // rabt m3a state class
+  State<SplashScreen> createState() => _SplashScreenState();
 }
 
-class _SplashScreenState extends State<SplashScreen> { // logic mta3 splash screen
-
+class _SplashScreenState extends State<SplashScreen> {
   @override
-  void initState() { // tetfassa5 awel ma page tthall
+  void initState() {
+    super.initState();
+    _checkAuthAndNavigate();
+  }
 
-    super.initState(); // t3ayet lel initState mta3 Flutter par defaut
-
+  Future<void> _checkAuthAndNavigate() async {
     // nstanna 6 secondes ba3d nbdlou page
-    Timer(
-      const Duration(seconds: 6), // time delay
+    await Future.delayed(const Duration(seconds: 6));
 
-      () {
+    if (!mounted) return;
 
-        // net2akdou elli page mazelt active
-        if (mounted) {
-
-          // nemchou lel  onboarding w na7ou splash men history
+    final authProvider = context.read<AuthProvider>();
+    
+    if (authProvider.isAuthenticated) {
+      final user = authProvider.user;
+      if (user?.role == 'guide') {
+        if (user?.siteId != null) {
           Navigator.of(context).pushReplacement(
-
-            // n3aytou route jdida
-            MaterialPageRoute(
-
-              // page eli n7bou nemchoulha
-              builder: (context) => const OnboardingScreen(),
-            ),
+            MaterialPageRoute(builder: (_) => const NavigationGuideCamping()),
+          );
+        } else if (user?.sortieId != null) {
+          Navigator.of(context).pushReplacement(
+            MaterialPageRoute(builder: (_) => const NavigationGuideSortie()),
+          );
+        } else {
+          Navigator.of(context).pushReplacement(
+            MaterialPageRoute(builder: (_) => const Navigation()),
           );
         }
-      },
-    );
+      } else {
+        Navigator.of(context).pushReplacement(
+          MaterialPageRoute(builder: (_) => const Navigation()),
+        );
+      }
+    } else {
+      Navigator.of(context).pushReplacement(
+        MaterialPageRoute(builder: (_) => const OnboardingScreen()),
+      );
+    }
   }
 
   @override

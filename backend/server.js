@@ -22,6 +22,7 @@ const materielRoutes = require('./routes/materiels');
 const uploadRoutes = require('./routes/uploads');
 const programmeRoutes = require('./routes/programme');
 const paymentRoutes = require('./routes/payments');
+const evaluationRoutes = require('./routes/evaluations');
 
 // Apply Routes
 app.use('/api/auth', authRoutes);
@@ -36,6 +37,7 @@ app.use('/api/materiels', materielRoutes);
 app.use('/api/upload', uploadRoutes);
 app.use('/api/programme', programmeRoutes);
 app.use('/api/payments', paymentRoutes);
+app.use('/api/evaluations', evaluationRoutes);
 
 // Static folders
 app.use('/uploads', (req, res, next) => {

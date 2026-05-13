@@ -1,35 +1,100 @@
+import 'package:flutter/material.dart';
+import 'package:pfe_app/config/api_config.dart';
+import 'dart:convert';
+
 class OutingModel {
   final int id;
   final String titre;
-  final String? lieu;
-  final DateTime? dateDebut;
-  final DateTime? dateFin;
-  final int? nombreMax;
+  final String? localisation;
+  final String? dateSortie;
+  final String? heure;
+  final int? participants;
+  final int? maxParticipants;
   final String? organisateurNom;
-  final String? statut;
+  final String? status;
+  final String? description;
+  final int? organizerId;
+  final double? prix;
+  final List<String> images;
+  final double rating;
+  final int reviewCount;
 
   OutingModel({
     required this.id,
     required this.titre,
-    this.lieu,
-    this.dateDebut,
-    this.dateFin,
-    this.nombreMax,
+    this.localisation,
+    this.dateSortie,
+    this.heure,
+    this.participants,
+    this.maxParticipants,
     this.organisateurNom,
-    this.statut,
+    this.status,
+    this.description,
+    this.organizerId,
+    this.prix,
+    this.images = const [],
+    this.rating = 0.0,
+    this.reviewCount = 0,
   });
 
-  factory OutingModel.fromJson(Map<String, dynamic> json) { //factory bech nconvertiw data mta3 api lobjet OutingModel, ken fama chi champ mawjoud fi json w mawjoud fi OutingModel, nconvertiwha, w ken fama champ mawjoud fi json w mawjoudch fi OutingModel, nignorewha, w ken fama champ mawjoudch fi json w mawjoud fi OutingModel, n3tiwh valeur par defaut.
+  factory OutingModel.fromJson(Map<String, dynamic> json) {
+    List<String> images = [];
+    if (json['images'] != null) {
+      if (json['images'] is List) {
+        images = (json['images'] as List).map((e) => e.toString()).toList();
+      } else if (json['images'] is String) {
+        // Handle potential string encoded JSON or comma separated
+        try {
+          final decoded = jsonDecode(json['images']);
+          if (decoded is List) {
+            images = decoded.map((e) => e.toString()).toList();
+          }
+        } catch (_) {
+          images = json['images'].toString().split(',').map((e) => e.trim()).toList();
+        }
+      }
+    }
+
     return OutingModel(
       id: json['id'] as int? ?? 0,
       titre: json['titre'] as String? ?? '',
-      lieu: json['lieu'] as String?,
-      dateDebut: json['date_debut'] != null ? DateTime.tryParse(json['date_debut']) : null,
-      dateFin: json['date_fin'] != null ? DateTime.tryParse(json['date_fin']) : null,
-      nombreMax: json['nombre_max'] as int?,
+      localisation: json['localisation'] as String?,
+      dateSortie: json['date_sortie'] as String?,
+      heure: json['heure'] as String?,
+      participants: json['participants'] as int?,
+      maxParticipants: json['max_participants'] as int?,
       organisateurNom: json['organisateur_nom'] as String?,
-      statut: json['statut'] as String?,
+      status: json['status'] as String?,
+      description: json['description'] as String?,
+      organizerId: json['organisateur_id'] as int?,
+      prix: double.tryParse(json['prix']?.toString() ?? '0.0'),
+      images: images,
+      rating: double.tryParse(json['avg_rating']?.toString() ?? '0.0') ?? 0.0,
+      reviewCount: int.tryParse(json['review_count']?.toString() ?? '0') ?? 0,
     );
+  }
+
+  IconData get icon {
+    final title = titre.toLowerCase();
+    if (title.contains('plage') || title.contains('mer')) return Icons.beach_access;
+    if (title.contains('désert') || title.contains('sahara')) return Icons.wb_sunny;
+    if (title.contains('forêt') || title.contains('bois')) return Icons.forest;
+    if (title.contains('randonnée') || title.contains('parc')) return Icons.park;
+    return Icons.terrain;
+  }
+
+  Color get color {
+    final title = titre.toLowerCase();
+    if (title.contains('plage') || title.contains('mer')) return Colors.blue;
+    if (title.contains('désert') || title.contains('sahara')) return Colors.orange;
+    if (title.contains('forêt') || title.contains('bois')) return Colors.green;
+    if (title.contains('randonnée') || title.contains('parc')) return Colors.teal;
+    return Colors.brown;
+  }
+
+  String getFirstImageUrl() {
+    if (images.isEmpty) return '';
+    return ApiConfig.normalizeUrl(images[0]);
   }
 }
 

@@ -1,14 +1,14 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+import 'package:pfe_app/provider/auth_provider.dart';
+import 'package:pfe_app/provider/site_provider.dart';
+import 'package:pfe_app/models/site_model.dart';
 import 'package:pfe_app/screens/userScreens/materiels_list_screen.dart';
 import 'package:pfe_app/screens/userScreens/messages.dart';
-import 'package:pfe_app/services/api_service.dart';
-import 'dart:convert';
-import 'package:pfe_app/services/auth_service.dart';
 import 'package:pfe_app/screens/guideScreen/guideCamping/reservations_list_screen.dart';
-import 'package:pfe_app/screens/profile/profile.dart'; // For themeModeNotifier
-import 'package:pfe_app/screens/userScreens/sites.dart'; // For CampingSite
+import 'package:pfe_app/screens/profile/profile.dart'; 
+import 'package:pfe_app/screens/userScreens/sites.dart'; 
 import 'package:pfe_app/screens/guideScreen/guideCamping/materiels_guide_screen.dart';
-
 import 'package:pfe_app/widgets/ai_chat_bubble.dart';
 
 class HomeScreenGuideCamping extends StatefulWidget {
@@ -37,50 +37,9 @@ class _HomeTabGuideCampingState extends State<HomeTabGuideCamping> with TickerPr
   late AnimationController _cardsController;
   late Animation<double> _bannerAnimation;
   late Animation<double> _cardsAnimation;
-  String userName = '';
-  List<CampingSite> _popularSites = [];
-  bool _isDataLoading = true;
-
-  Future<void> _loadUser() async {
-    final user = await AuthService.getCurrentUser();
-    if (mounted) {
-      setState(() {
-        userName = user['name'] ?? '';
-      });
-    }
-  }
-
-  Future<void> _fetchData() async {
-    if (!mounted) return;
-    setState(() => _isDataLoading = true);
-    
-    try {
-      final sitesRes = await ApiService.get('/sites');
-
-      if (mounted) {
-        setState(() {
-          if (sitesRes.statusCode == 200) {
-            final List<dynamic> sitesData = jsonDecode(sitesRes.body);
-            _popularSites = sitesData
-                .map((json) => CampingSite.fromJson(json))
-                .toList();
-            _popularSites.sort((a, b) => b.rating.compareTo(a.rating));
-            _popularSites = _popularSites.take(5).toList();
-          }
-          _isDataLoading = false;
-        });
-      }
-    } catch (e) {
-      debugPrint('Error fetching home data: $e');
-      if (mounted) setState(() => _isDataLoading = false);
-    }
-  }
-
   @override
   void initState() {
     super.initState();
-    _loadUser();
-    _fetchData();
     _bannerController = AnimationController(
       duration: const Duration(milliseconds: 800),
       vsync: this,
@@ -100,6 +59,10 @@ class _HomeTabGuideCampingState extends State<HomeTabGuideCamping> with TickerPr
     _bannerController.forward();
     Future.delayed(const Duration(milliseconds: 300), () {
       if (mounted) _cardsController.forward();
+    });
+
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      context.read<SiteProvider>().fetchSites();
     });
   }
 
@@ -211,13 +174,18 @@ class _HomeTabGuideCampingState extends State<HomeTabGuideCamping> with TickerPr
                           ],
                         ),
                         const SizedBox(height: 10),
-                        Text(
-                          'Bienvenue Guide ${userName.isNotEmpty ? userName : ""} ! 👋 Gérez votre site et accompagnez les campeurs.',
-                          style: const TextStyle(
-                            color: Colors.white70,
-                            fontSize: 14,
-                            height: 1.5,
-                          ),
+                        Consumer<AuthProvider>(
+                          builder: (context, auth, _) {
+                            final name = auth.user?.name ?? "";
+                            return Text(
+                              'Bienvenue Guide ${name.isNotEmpty ? name : ""} ! 👋 Gérez votre site et accompagnez les campeurs.',
+                              style: const TextStyle(
+                                color: Colors.white70,
+                                fontSize: 14,
+                                height: 1.5,
+                              ),
+                            );
+                          },
                         ),
                       ],
                     ),
@@ -333,17 +301,24 @@ class _HomeTabGuideCampingState extends State<HomeTabGuideCamping> with TickerPr
                   ),
                 ),
               ),
-              _isDataLoading
-                  ? const _LoadingPlaceholder()
-                  : SizedBox(
-                      height: 180,
-                      child: ListView.builder(
-                        scrollDirection: Axis.horizontal,
-                        padding: const EdgeInsets.symmetric(horizontal: 16),
-                        itemCount: _popularSites.length,
-                        itemBuilder: (context, index) => _PopularSiteCard(site: _popularSites[index]),
-                      ),
+              Consumer<SiteProvider>(
+                builder: (context, siteProvider, _) {
+                  if (siteProvider.isLoading) return const _LoadingPlaceholder();
+                  final popularSites = List<SiteModel>.from(siteProvider.sites);
+                  popularSites.sort((a, b) => b.rating.compareTo(a.rating));
+                  final sites = popularSites.take(5).toList();
+
+                  return SizedBox(
+                    height: 180,
+                    child: ListView.builder(
+                      scrollDirection: Axis.horizontal,
+                      padding: const EdgeInsets.symmetric(horizontal: 16),
+                      itemCount: sites.length,
+                      itemBuilder: (context, index) => _PopularSiteCard(site: sites[index]),
                     ),
+                  );
+                },
+              ),
               const SizedBox(height: 30),
              ],
             ),
@@ -355,7 +330,7 @@ class _HomeTabGuideCampingState extends State<HomeTabGuideCamping> with TickerPr
 }
 
 class _PopularSiteCard extends StatelessWidget {
-  final CampingSite site;
+  final SiteModel site;
   const _PopularSiteCard({required this.site});
 
   @override
@@ -398,7 +373,7 @@ class _PopularSiteCard extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    site.name,
+                    site.nom,
                     style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,

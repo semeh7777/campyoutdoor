@@ -1,7 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 import 'dart:convert';
 import 'package:pfe_app/services/api_service.dart';
-import 'package:pfe_app/services/auth_service.dart';
+import 'package:pfe_app/provider/auth_provider.dart';
 import 'package:pfe_app/screens/userScreens/messages.dart';
 
 import 'package:pfe_app/widgets/input/custom_input.dart';
@@ -26,8 +27,8 @@ class _SelectUserPageState extends State<SelectUserPage> {
   }
 
   Future<void> _loadData() async {
-    final user = await AuthService.getCurrentUser();
-    _currentUserId = user['id']?.toString();
+    final auth = context.read<AuthProvider>();
+    _currentUserId = auth.user?.id?.toString();
 
     try {
       final response = await ApiService.get('/users');
@@ -43,13 +44,13 @@ class _SelectUserPageState extends State<SelectUserPage> {
         if (mounted) setState(() => _isLoading = false);
       }
     } catch (e) {
-      print("Error loading users: $e");
+      debugPrint("Error loading users: $e");
       if (mounted) setState(() => _isLoading = false);
     }
   }
 
   List<dynamic> get _filteredUsers => _users
-      .where((u) => (u['nom'] ?? '').toLowerCase().contains(_search.toLowerCase()))
+      .where((u) => (u['nom'] ?? u['name'] ?? '').toLowerCase().contains(_search.toLowerCase()))
       .toList();
 
   @override
@@ -119,7 +120,7 @@ class _SelectUserPageState extends State<SelectUserPage> {
                             itemCount: _filteredUsers.length,
                             itemBuilder: (context, i) {
                               final user = _filteredUsers[i];
-                              final name = user['nom'] ?? 'Utilisateur';
+                              final name = user['nom'] ?? user['name'] ?? 'Utilisateur';
                               final initials = name.isNotEmpty
                                   ? (name.length > 1
                                       ? name.substring(0, 2).toUpperCase()

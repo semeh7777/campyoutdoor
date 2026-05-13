@@ -1,7 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:pfe_app/models/materiel_model.dart';
 import 'package:pfe_app/services/api_service.dart';
-import 'package:pfe_app/services/auth_service.dart';
+import 'package:provider/provider.dart';
+import 'package:pfe_app/provider/auth_provider.dart';
 import 'package:pfe_app/config/api_config.dart';
 import 'dart:convert';
 import 'dart:io';
@@ -32,8 +33,8 @@ class _MaterielsGuideScreenState extends State<MaterielsGuideScreen> with Single
 
   Future<void> _loadData() async {
     setState(() => _isLoading = true);
-    final user = await AuthService.getCurrentUser();
-    _guideId = user['id'].toString();
+    final auth = context.read<AuthProvider>();
+    _guideId = auth.user?.id.toString();
 
     await Future.wait([
       _fetchMyMateriels(),
@@ -43,14 +44,7 @@ class _MaterielsGuideScreenState extends State<MaterielsGuideScreen> with Single
     if (mounted) setState(() => _isLoading = false);
   }
 
-  String normalizeUrl(String url) {
-    if (url.isEmpty) return '';
-    if (url.startsWith('http')) return url;
-    
-    // Convert /api to /
-    final base = ApiConfig.baseUrl.replaceAll('/api', '');
-    return '$base$url';
-  }
+  String normalizeUrl(String url) => ApiConfig.normalizeUrl(url);
 
   Future<void> _fetchMyMateriels() async {
     try {

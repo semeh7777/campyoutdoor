@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
-import 'package:pfe_app/controllers/auth_controller.dart';
+import 'package:provider/provider.dart';
+import 'package:pfe_app/provider/auth_provider.dart';
 import 'package:pfe_app/core/utils/app_utils.dart';
 import 'package:pfe_app/widgets/buttons/custom_button.dart';
 import 'package:pfe_app/widgets/input/custom_input.dart';
@@ -31,28 +32,26 @@ class _RegisterState extends State<Register> {
     super.dispose();
   }
 
-  Future<void> _handleRegister() async { //fonction mta3 register
+  Future<void> _handleRegister() async {
     if (!_formKey.currentState!.validate()) return;
 
-    setState(() => isLoading = true);
+    final authProvider = context.read<AuthProvider>();
 
     try {
-      final success = await AuthController.instance.register({
-        'name': controllerName.text.trim(),
-        'email': controllerEmail.text.trim(),
-        'password': controllerPassword.text,
-      });
+      final success = await authProvider.register(
+        controllerName.text.trim(),
+        controllerEmail.text.trim(),
+        controllerPassword.text,
+      );
 
-      if (success && mounted) { //ki ykoun register naja7, nwarriwou message w nemchou lel login screen
+      if (success && mounted) {
         AppUtils.showSnackBar(context, "Inscription réussie. Connectez-vous !");
         Navigator.pop(context);
-      } else if (mounted) { //ki ykoun register fashl, nwarriwou message d'erreur
-        AppUtils.showSnackBar(context, "Échec de l'inscription", isError: true);
+      } else if (mounted) {
+        AppUtils.showSnackBar(context, authProvider.error ?? "Échec de l'inscription", isError: true);
       }
     } catch (e) {
       if (mounted) AppUtils.showSnackBar(context, "Erreur: $e", isError: true);
-    } finally {
-      if (mounted) setState(() => isLoading = false);
     }
   }
 
@@ -147,7 +146,7 @@ class _RegisterState extends State<Register> {
                 const SizedBox(height: 35),
                 AppPrimaryButton(
                   text: "S'inscrire",
-                  isLoading: isLoading,
+                  isLoading: context.watch<AuthProvider>().isLoading,
                   onPressed: _handleRegister,
                 ),
                 const SizedBox(height: 25),

@@ -1,7 +1,8 @@
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:pfe_app/services/api_service.dart';
-import 'package:pfe_app/services/auth_service.dart';
+import 'package:provider/provider.dart';
+import 'package:pfe_app/provider/auth_provider.dart';
 import 'package:speech_to_text/speech_to_text.dart' as stt;
 import 'package:flutter_tts/flutter_tts.dart';
 import 'package:permission_handler/permission_handler.dart';
@@ -86,10 +87,15 @@ class _AiChatPageState extends State<AiChatPage> {
   }
 
   void _loadUser() async {
-    final user = await AuthService.getCurrentUser();
+    final auth = context.read<AuthProvider>();
+    final user = auth.user;
     setState(() {
-      _currentUser = user;
-      _userId = user['id']?.toString() ?? '1';
+      _currentUser = {
+        'id': user?.id,
+        'nom': user?.name,
+        'email': user?.email,
+      };
+      _userId = user?.id.toString() ?? '1';
     });
   }
 

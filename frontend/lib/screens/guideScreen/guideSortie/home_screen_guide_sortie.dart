@@ -1,10 +1,11 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+import 'package:pfe_app/provider/auth_provider.dart';
+import 'package:pfe_app/provider/sortie_provider.dart';
+import 'package:pfe_app/models/outing_model.dart';
 import 'package:pfe_app/screens/userScreens/messages.dart';
-import 'package:pfe_app/services/api_service.dart';
-import 'dart:convert';
-import 'package:pfe_app/services/auth_service.dart';
 import 'package:pfe_app/screens/guideScreen/guideSortie/participants_list_screen.dart';
-import 'package:pfe_app/screens/profile/profile.dart'; // For themeModeNotifier
+import 'package:pfe_app/screens/profile/profile.dart'; 
 import 'package:pfe_app/screens/userScreens/create_outing_page.dart';
 import 'package:pfe_app/screens/userScreens/sorties.dart';
 import 'package:pfe_app/screens/guideScreen/guideSortie/program_screen.dart';
@@ -36,50 +37,9 @@ class _HomeTabGuideSortieState extends State<HomeTabGuideSortie> with TickerProv
   late AnimationController _cardsController;
   late Animation<double> _bannerAnimation;
   late Animation<double> _cardsAnimation;
-  String userName = '';
-  List<Sortie> _popularSorties = [];
-  bool _isDataLoading = true;
-
-  Future<void> _loadUser() async {
-    final user = await AuthService.getCurrentUser();
-    if (mounted) {
-      setState(() {
-        userName = user['name'] ?? '';
-      });
-    }
-  }
-
-  Future<void> _fetchData() async {
-    if (!mounted) return;
-    setState(() => _isDataLoading = true);
-    
-    try {
-      final sortiesRes = await ApiService.get('/sorties');
-
-      if (mounted) {
-        setState(() {
-          if (sortiesRes.statusCode == 200) {
-            final List<dynamic> sortiesData = jsonDecode(sortiesRes.body);
-            _popularSorties = sortiesData
-                .map((json) => Sortie.fromJson(json))
-                .toList();
-            _popularSorties.sort((a, b) => b.participants.compareTo(a.participants));
-            _popularSorties = _popularSorties.take(5).toList();
-          }
-          _isDataLoading = false;
-        });
-      }
-    } catch (e) {
-      debugPrint('Error fetching home data: $e');
-      if (mounted) setState(() => _isDataLoading = false);
-    }
-  }
-
   @override
   void initState() {
     super.initState();
-    _loadUser();
-    _fetchData();
     _bannerController = AnimationController(
       duration: const Duration(milliseconds: 800),
       vsync: this,
@@ -99,6 +59,10 @@ class _HomeTabGuideSortieState extends State<HomeTabGuideSortie> with TickerProv
     _bannerController.forward();
     Future.delayed(const Duration(milliseconds: 300), () {
       if (mounted) _cardsController.forward();
+    });
+
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      context.read<SortieProvider>().fetchSorties();
     });
   }
 
@@ -210,13 +174,18 @@ class _HomeTabGuideSortieState extends State<HomeTabGuideSortie> with TickerProv
                           ],
                         ),
                         const SizedBox(height: 10),
-                        Text(
-                          'Bienvenue Guide ${userName.isNotEmpty ? userName : ""} ! 👋 Gérez vos sorties et animez vos groupes.',
-                          style: const TextStyle(
-                            color: Colors.white70,
-                            fontSize: 14,
-                            height: 1.5,
-                          ),
+                        Consumer<AuthProvider>(
+                          builder: (context, auth, _) {
+                            final name = auth.user?.name ?? "";
+                            return Text(
+                              'Bienvenue Guide ${name.isNotEmpty ? name : ""} ! 👋 Gérez vos sorties et animez vos groupes.',
+                              style: const TextStyle(
+                                color: Colors.white70,
+                                fontSize: 14,
+                                height: 1.5,
+                              ),
+                            );
+                          },
                         ),
                       ],
                     ),
@@ -332,17 +301,24 @@ class _HomeTabGuideSortieState extends State<HomeTabGuideSortie> with TickerProv
                   ),
                 ),
               ),
-              _isDataLoading
-                  ? const _LoadingPlaceholder()
-                  : SizedBox(
-                      height: 150,
-                      child: ListView.builder(
-                        scrollDirection: Axis.horizontal,
-                        padding: const EdgeInsets.symmetric(horizontal: 16),
-                        itemCount: _popularSorties.length,
-                        itemBuilder: (context, index) => _PopularSortieCard(sortie: _popularSorties[index]),
-                      ),
+              Consumer<SortieProvider>(
+                builder: (context, sortieProvider, _) {
+                  if (sortieProvider.isLoading) return const _LoadingPlaceholder();
+                  final popularSorties = List<OutingModel>.from(sortieProvider.sorties);
+                  popularSorties.sort((a, b) => (b.participants ?? 0).compareTo(a.participants ?? 0));
+                  final sorties = popularSorties.take(5).toList();
+
+                  return SizedBox(
+                    height: 150,
+                    child: ListView.builder(
+                      scrollDirection: Axis.horizontal,
+                      padding: const EdgeInsets.symmetric(horizontal: 16),
+                      itemCount: sorties.length,
+                      itemBuilder: (context, index) => _PopularSortieCard(sortie: sorties[index]),
                     ),
+                  );
+                },
+              ),
               const SizedBox(height: 30),
             ],
           ),
@@ -355,7 +331,7 @@ class _HomeTabGuideSortieState extends State<HomeTabGuideSortie> with TickerProv
 
 
 class _PopularSortieCard extends StatelessWidget {
-  final Sortie sortie;
+  final OutingModel sortie;
   const _PopularSortieCard({required this.sortie});
 
   @override
@@ -386,7 +362,7 @@ class _PopularSortieCard extends StatelessWidget {
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
-                  sortie.title,
+                  sortie.titre,
                   style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
@@ -396,7 +372,7 @@ class _PopularSortieCard extends StatelessWidget {
           ),
           const SizedBox(height: 8),
           Text(
-            'Date: ${sortie.date}',
+            'Date: ${sortie.dateSortie}',
             style: const TextStyle(color: Colors.grey, fontSize: 10),
           ),
         ],

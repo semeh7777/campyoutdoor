@@ -1,4 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+import 'package:pfe_app/provider/auth_provider.dart';
+import 'package:pfe_app/provider/site_provider.dart';
+import 'package:pfe_app/provider/sortie_provider.dart';
+import 'package:pfe_app/models/site_model.dart';
+import 'package:pfe_app/models/outing_model.dart';
 import 'package:pfe_app/screens/userScreens/explore_page.dart';
 import 'package:pfe_app/screens/userScreens/sites.dart';
 import 'package:pfe_app/screens/userScreens/sorties.dart';
@@ -6,10 +12,7 @@ import 'package:pfe_app/screens/userScreens/messages.dart';
 import 'package:pfe_app/screens/userScreens/create_outing_page.dart';
 import 'package:pfe_app/screens/userScreens/ai_chat_page.dart';
 import 'package:pfe_app/screens/userScreens/materiels_list_screen.dart';
-import 'package:pfe_app/services/api_service.dart';
-import 'dart:convert';
-import 'package:pfe_app/services/auth_service.dart';
-import 'package:pfe_app/screens/profile/profile.dart'; // Pour themeModeNotifier
+import 'package:pfe_app/screens/profile/profile.dart'; 
 import 'package:pfe_app/widgets/ai_chat_bubble.dart';
 
 class HomeScreen extends StatefulWidget {
@@ -38,61 +41,9 @@ class _HomeTabState extends State<HomeTab> with TickerProviderStateMixin {
   late AnimationController _cardsController;
   late Animation<double> _bannerAnimation;
   late Animation<double> _cardsAnimation;
-  String userName = '';
-  List<CampingSite> _popularSites = [];
-  List<Sortie> _popularSorties = [];
-  bool _isDataLoading = true;
-
-  Future<void> _loadUser() async {
-    final user = await AuthService.getCurrentUser();
-    if (mounted) {
-      setState(() {
-        userName = user['name'] ?? '';
-      });
-    }
-  }
-
-  Future<void> _fetchData() async {
-    if (!mounted) return;
-    setState(() => _isDataLoading = true);
-    
-    try {
-      final sitesRes = await ApiService.get('/sites');
-      final sortiesRes = await ApiService.get('/sorties');
-
-      if (mounted) {
-        setState(() {
-          if (sitesRes.statusCode == 200) {
-            final List<dynamic> sitesData = jsonDecode(sitesRes.body);
-            _popularSites = sitesData
-                .map((json) => CampingSite.fromJson(json))
-                .toList();
-            _popularSites.sort((a, b) => b.rating.compareTo(a.rating));
-            _popularSites = _popularSites.take(5).toList();
-          }
-
-          if (sortiesRes.statusCode == 200) {
-            final List<dynamic> sortiesData = jsonDecode(sortiesRes.body);
-            _popularSorties = sortiesData
-                .map((json) => Sortie.fromJson(json))
-                .toList();
-            _popularSorties.sort((a, b) => b.participants.compareTo(a.participants));
-            _popularSorties = _popularSorties.take(5).toList();
-          }
-          _isDataLoading = false;
-        });
-      }
-    } catch (e) {
-      debugPrint('Error fetching home data: $e');
-      if (mounted) setState(() => _isDataLoading = false);
-    }
-  }
-
   @override
   void initState() {
     super.initState();
-    _loadUser();
-    _fetchData();
     _bannerController = AnimationController(
       duration: const Duration(milliseconds: 800),
       vsync: this,
@@ -112,6 +63,11 @@ class _HomeTabState extends State<HomeTab> with TickerProviderStateMixin {
     _bannerController.forward();
     Future.delayed(const Duration(milliseconds: 300), () {
       if (mounted) _cardsController.forward();
+    });
+
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      context.read<SiteProvider>().fetchSites();
+      context.read<SortieProvider>().fetchSorties();
     });
   }
 
@@ -223,13 +179,18 @@ class _HomeTabState extends State<HomeTab> with TickerProviderStateMixin {
                           ],
                         ),
                         const SizedBox(height: 10),
-                        Text(
-                          'Bienvenue ${userName.isNotEmpty ? userName : ""} ! 👋 Explorez des sites, organisez\ndes sorties et partagez vos aventures.',
-                          style: const TextStyle(
-                            color: Colors.white70,
-                            fontSize: 14,
-                            height: 1.5,
-                          ),
+                        Consumer<AuthProvider>(
+                          builder: (context, auth, _) {
+                            final name = auth.user?.name ?? "";
+                            return Text(
+                              'Bienvenue ${name.isNotEmpty ? name : ""} ! 👋 Explorez des sites, organisez\ndes sorties et partagez vos aventures.',
+                              style: const TextStyle(
+                                color: Colors.white70,
+                                fontSize: 14,
+                                height: 1.5,
+                              ),
+                            );
+                          },
                         ),
                       ],
                     ),
@@ -336,17 +297,24 @@ class _HomeTabState extends State<HomeTab> with TickerProviderStateMixin {
                   ],
                 ),
               ),
-              _isDataLoading
-                  ? const _LoadingPlaceholder()
-                  : SizedBox(
-                      height: 180,
-                      child: ListView.builder(
-                        scrollDirection: Axis.horizontal,
-                        padding: const EdgeInsets.symmetric(horizontal: 16),
-                        itemCount: _popularSites.length,
-                        itemBuilder: (context, index) => _PopularSiteCard(site: _popularSites[index]),
-                      ),
+              Consumer<SiteProvider>(
+                builder: (context, siteProvider, _) {
+                  if (siteProvider.isLoading) return const _LoadingPlaceholder();
+                  final popularSites = List<SiteModel>.from(siteProvider.sites);
+                  popularSites.sort((a, b) => b.rating.compareTo(a.rating));
+                  final sites = popularSites.take(5).toList();
+
+                  return SizedBox(
+                    height: 180,
+                    child: ListView.builder(
+                      scrollDirection: Axis.horizontal,
+                      padding: const EdgeInsets.symmetric(horizontal: 16),
+                      itemCount: sites.length,
+                      itemBuilder: (context, index) => _PopularSiteCard(site: sites[index]),
                     ),
+                  );
+                },
+              ),
 
               const SizedBox(height: 24),
 
@@ -366,17 +334,24 @@ class _HomeTabState extends State<HomeTab> with TickerProviderStateMixin {
                   ],
                 ),
               ),
-              _isDataLoading
-                  ? const _LoadingPlaceholder()
-                  : SizedBox(
-                      height: 150,
-                      child: ListView.builder(
-                        scrollDirection: Axis.horizontal,
-                        padding: const EdgeInsets.symmetric(horizontal: 16),
-                        itemCount: _popularSorties.length,
-                        itemBuilder: (context, index) => _PopularSortieCard(sortie: _popularSorties[index]),
-                      ),
+              Consumer<SortieProvider>(
+                builder: (context, sortieProvider, _) {
+                  if (sortieProvider.isLoading) return const _LoadingPlaceholder();
+                  final popularSorties = List<OutingModel>.from(sortieProvider.sorties);
+                  popularSorties.sort((a, b) => (b.participants ?? 0).compareTo(a.participants ?? 0));
+                  final sorties = popularSorties.take(5).toList();
+
+                  return SizedBox(
+                    height: 150,
+                    child: ListView.builder(
+                      scrollDirection: Axis.horizontal,
+                      padding: const EdgeInsets.symmetric(horizontal: 16),
+                      itemCount: sorties.length,
+                      itemBuilder: (context, index) => _PopularSortieCard(sortie: sorties[index]),
                     ),
+                  );
+                },
+              ),
               const SizedBox(height: 30),
             ],
           ),
@@ -388,7 +363,7 @@ class _HomeTabState extends State<HomeTab> with TickerProviderStateMixin {
 }
 
 class _PopularSiteCard extends StatelessWidget {
-  final CampingSite site;
+  final SiteModel site;
   const _PopularSiteCard({required this.site});
 
   @override
@@ -461,7 +436,7 @@ class _PopularSiteCard extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        site.name,
+                        site.nom,
                         style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
@@ -473,7 +448,7 @@ class _PopularSiteCard extends StatelessWidget {
                           const SizedBox(width: 4),
                           Expanded(
                             child: Text(
-                              site.location,
+                              site.localisation ?? "Lieu inconnu",
                               style: const TextStyle(color: Colors.grey, fontSize: 10),
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
@@ -494,7 +469,7 @@ class _PopularSiteCard extends StatelessWidget {
 }
 
 class _PopularSortieCard extends StatelessWidget {
-  final Sortie sortie;
+  final OutingModel sortie;
   const _PopularSortieCard({required this.sortie});
 
   @override
@@ -534,7 +509,7 @@ class _PopularSortieCard extends StatelessWidget {
                     child: SizedBox(
                       width: double.infinity,
                       child: Image.network(
-                        sortie.normalizeUrl(sortie.images[0]),
+                        sortie.getFirstImageUrl(),
                         fit: BoxFit.cover,
                         errorBuilder: (context, error, stackTrace) => Container(
                           color: sortie.color.withOpacity(0.1),
@@ -563,7 +538,7 @@ class _PopularSortieCard extends StatelessWidget {
                           const SizedBox(width: 6),
                           Expanded(
                             child: Text(
-                              sortie.title,
+                              sortie.titre,
                               style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12),
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
@@ -573,7 +548,7 @@ class _PopularSortieCard extends StatelessWidget {
                       ),
                       const SizedBox(height: 4),
                       Text(
-                        'Par ${sortie.organizer}',
+                        'Par ${sortie.organisateurNom ?? "Inconnu"}',
                         style: const TextStyle(color: Colors.grey, fontSize: 9),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
@@ -583,10 +558,10 @@ class _PopularSortieCard extends StatelessWidget {
                         children: [
                           Icon(Icons.calendar_today, size: 10, color: Colors.green[700]),
                           const SizedBox(width: 4),
-                          Text(sortie.date, style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w500)),
+                          Text(sortie.dateSortie ?? "", style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w500)),
                           const Spacer(),
                           Text(
-                            '${sortie.participants} pers.',
+                            '${sortie.participants ?? 0} pers.',
                             style: TextStyle(color: Colors.green[800], fontSize: 9, fontWeight: FontWeight.bold),
                           ),
                         ],

@@ -1,14 +1,12 @@
 import 'package:flutter/material.dart';
-import 'dart:convert';
-import 'package:pfe_app/services/api_service.dart';
+import 'package:provider/provider.dart';
+import 'package:pfe_app/provider/site_provider.dart';
+import 'package:pfe_app/models/site_model.dart';
 import 'package:pfe_app/screens/userScreens/sites.dart';
 import 'package:pfe_app/screens/userScreens/create_outing_page.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
 
-// ═══════════════════════════════════════════════════════════════
-//  EXPLORER PAGE  (carte interactive des sites de camping)
-// ═══════════════════════════════════════════════════════════════
 class ExplorerPage extends StatefulWidget {
   const ExplorerPage({super.key});
 
@@ -18,9 +16,6 @@ class ExplorerPage extends StatefulWidget {
 
 class _ExplorerPageState extends State<ExplorerPage> {
   int _selectedSite = -1;
-  List<CampingSite> _allSites = [];
-  bool _isLoading = true;
-  String? _error;
   final MapController _mapController = MapController();
 
   // Mapping des coordonnées réelles pour les sites connus
@@ -38,37 +33,9 @@ class _ExplorerPageState extends State<ExplorerPage> {
   @override
   void initState() {
     super.initState();
-    _fetchSites();
-  }
-
-  Future<void> _fetchSites() async {
-    setState(() {
-      _isLoading = true;
-      _error = null;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      context.read<SiteProvider>().fetchSites();
     });
-
-    try {
-      final response = await ApiService.get('/sites');
-      if (response.statusCode == 200) {
-        final List<dynamic> data = jsonDecode(response.body);
-        setState(() {
-          _allSites = data.map((json) => CampingSite.fromJson(json)).toList();
-          _isLoading = false;
-        });
-      } else {
-        setState(() {
-          _error = 'Failed to load sites: ${response.statusCode}';
-          _isLoading = false;
-        });
-      }
-    } catch (e) {
-      if (mounted) {
-        setState(() {
-          _error = 'Error connecting to server: $e';
-          _isLoading = false;
-        });
-      }
-    }
   }
 
   LatLng _getLatLng(String siteName) {
@@ -79,14 +46,14 @@ class _ExplorerPageState extends State<ExplorerPage> {
     return const LatLng(33.8869, 9.5375);
   }
 
-  void _onSiteTapped(int index) {
+  void _onSiteTapped(int index, List<SiteModel> sites) {
     setState(() {
       if (_selectedSite == index) {
         _selectedSite = -1;
       } else {
         _selectedSite = index;
         // Centrer la carte sur le site sélectionné
-        _mapController.move(_getLatLng(_allSites[index].name), 10.0);
+        _mapController.move(_getLatLng(sites[index].nom), 10.0);
       }
     });
   }
@@ -145,100 +112,105 @@ class _ExplorerPageState extends State<ExplorerPage> {
                     borderRadius: BorderRadius.circular(20),
                     child: Stack(
                       children: [
-                        if (_isLoading)
-                          const Center(
-                            child: CircularProgressIndicator(
-                              color: Colors.green,
-                            ),
-                          )
-                        else if (_error != null)
-                          Center(
-                            child: Text(
-                              _error!,
-                              style: const TextStyle(color: Colors.black54),
-                            ),
-                          )
-                        else
-                          FlutterMap(
-                            mapController: _mapController,
-                            options: MapOptions(
-                              initialCenter: const LatLng(35.0, 9.5),
-                              initialZoom: 6.5,
-                              onTap: (_, __) => setState(() => _selectedSite = -1),
-                            ),
-                            children: [
-                              TileLayer(
-                                urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-                                userAgentPackageName: 'com.example.pfe_app',
-                              ),
-                              MarkerLayer(
-                                markers: _allSites.asMap().entries.map((entry) {
-                                  final i = entry.key;
-                                  final site = entry.value;
-                                  final selected = _selectedSite == i;
-                                  return Marker(
-                                    point: _getLatLng(site.name),
-                                    width: 80,
-                                    height: 80,
-                                    child: GestureDetector(
-                                      onTap: () => _onSiteTapped(i),
-                                      child: Column(
-                                        mainAxisSize: MainAxisSize.min,
-                                        children: [
-                                          AnimatedContainer(
-                                            duration: const Duration(milliseconds: 200),
-                                            padding: const EdgeInsets.all(8),
-                                            decoration: BoxDecoration(
-                                              color: selected ? site.iconColor : Colors.white,
-                                              shape: BoxShape.circle,
-                                              boxShadow: [
-                                                BoxShadow(
-                                                  color: Colors.black.withOpacity(0.2),
-                                                  blurRadius: 8,
-                                                  offset: const Offset(0, 3),
-                                                ),
-                                              ],
-                                              border: Border.all(
-                                                color: selected ? Colors.white : site.iconColor,
-                                                width: 2,
-                                              ),
-                                            ),
-                                            child: Icon(
-                                              site.icon,
-                                              color: selected ? Colors.white : site.iconColor,
-                                              size: selected ? 24 : 18,
-                                            ),
-                                          ),
-                                          if (selected)
-                                            Container(
-                                              margin: const EdgeInsets.only(top: 4),
-                                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                                              decoration: BoxDecoration(
-                                                color: Colors.white,
-                                                borderRadius: BorderRadius.circular(8),
-                                                boxShadow: [
-                                                  BoxShadow(
-                                                    color: Colors.black.withOpacity(0.1),
-                                                    blurRadius: 4,
+                        Consumer<SiteProvider>(
+                          builder: (context, siteProvider, _) {
+                            if (siteProvider.isLoading) {
+                              return const Center(
+                                child: CircularProgressIndicator(
+                                  color: Colors.green,
+                                ),
+                              );
+                            } else if (siteProvider.error != null) {
+                              return Center(
+                                child: Text(
+                                  siteProvider.error!,
+                                  style: const TextStyle(color: Colors.black54),
+                                ),
+                              );
+                            } else {
+                              return FlutterMap(
+                                mapController: _mapController,
+                                options: MapOptions(
+                                  initialCenter: const LatLng(35.0, 9.5),
+                                  initialZoom: 6.5,
+                                  onTap: (_, __) => setState(() => _selectedSite = -1),
+                                ),
+                                children: [
+                                  TileLayer(
+                                    urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+                                    userAgentPackageName: 'com.example.pfe_app',
+                                  ),
+                                  MarkerLayer(
+                                    markers: siteProvider.sites.asMap().entries.map((entry) {
+                                      final i = entry.key;
+                                      final site = entry.value;
+                                      final selected = _selectedSite == i;
+                                      return Marker(
+                                        point: _getLatLng(site.nom),
+                                        width: 80,
+                                        height: 80,
+                                        child: GestureDetector(
+                                          onTap: () => _onSiteTapped(i, siteProvider.sites),
+                                          child: Column(
+                                            mainAxisSize: MainAxisSize.min,
+                                            children: [
+                                              AnimatedContainer(
+                                                duration: const Duration(milliseconds: 200),
+                                                padding: const EdgeInsets.all(8),
+                                                decoration: BoxDecoration(
+                                                  color: selected ? site.iconColor : Colors.white,
+                                                  shape: BoxShape.circle,
+                                                  boxShadow: [
+                                                    BoxShadow(
+                                                      color: Colors.black.withOpacity(0.2),
+                                                      blurRadius: 8,
+                                                      offset: const Offset(0, 3),
+                                                    ),
+                                                  ],
+                                                  border: Border.all(
+                                                    color: selected ? Colors.white : site.iconColor,
+                                                    width: 2,
                                                   ),
-                                                ],
-                                              ),
-                                              child: Text(
-                                                site.name,
-                                                style: const TextStyle(
-                                                  fontSize: 10,
-                                                  fontWeight: FontWeight.bold,
+                                                ),
+                                                child: Icon(
+                                                  site.icon,
+                                                  color: selected ? Colors.white : site.iconColor,
+                                                  size: selected ? 24 : 18,
                                                 ),
                                               ),
-                                            ),
-                                        ],
-                                      ),
-                                    ),
-                                  );
-                                }).toList(),
-                              ),
-                            ],
-                          ),
+                                              if (selected)
+                                                Container(
+                                                  margin: const EdgeInsets.only(top: 4),
+                                                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                                                  decoration: BoxDecoration(
+                                                    color: Colors.white,
+                                                    borderRadius: BorderRadius.circular(8),
+                                                    boxShadow: [
+                                                      BoxShadow(
+                                                        color: Colors.black.withOpacity(0.1),
+                                                        blurRadius: 4,
+                                                      ),
+                                                    ],
+                                                  ),
+                                                  child: Text(
+                                                    site.nom,
+                                                    style: const TextStyle(
+                                                      fontSize: 10,
+                                                      fontWeight: FontWeight.bold,
+                                                    ),
+                                                  ),
+                                                ),
+                                            ],
+                                          ),
+                                        ),
+                                      );
+                                    }).toList(),
+                                  ),
+                                ],
+                              );
+                            }
+                          },
+                        ),
 
                         // Map title overlay
                         Positioned(
@@ -355,15 +327,22 @@ class _ExplorerPageState extends State<ExplorerPage> {
               // Selected site card OR site list
               Expanded(
                 flex: 4,
-                child: _isLoading
-                    ? const Center(
+                child: Consumer<SiteProvider>(
+                  builder: (context, siteProvider, _) {
+                    if (siteProvider.isLoading) {
+                      return const Center(
                         child: CircularProgressIndicator(color: Colors.green),
-                      )
-                    : _allSites.isEmpty
-                    ? const Center(child: Text("Aucun site trouvé"))
-                    : _selectedSite >= 0
-                    ? _buildSelectedCard(context, _allSites[_selectedSite])
-                    : _buildSiteList(),
+                      );
+                    }
+                    if (siteProvider.sites.isEmpty) {
+                      return const Center(child: Text("Aucun site trouvé"));
+                    }
+                    if (_selectedSite >= 0 && _selectedSite < siteProvider.sites.length) {
+                      return _buildSelectedCard(context, siteProvider.sites[_selectedSite]);
+                    }
+                    return _buildSiteList(siteProvider.sites);
+                  },
+                ),
               ),
             ],
           ),
@@ -372,7 +351,7 @@ class _ExplorerPageState extends State<ExplorerPage> {
     );
   }
 
-  Widget _buildSelectedCard(BuildContext context, CampingSite site) {
+  Widget _buildSelectedCard(BuildContext context, SiteModel site) {
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
       child: Container(
@@ -419,7 +398,7 @@ class _ExplorerPageState extends State<ExplorerPage> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        site.name,
+                        site.nom,
                         style: const TextStyle(
                           fontSize: 16,
                           fontWeight: FontWeight.bold,
@@ -429,7 +408,7 @@ class _ExplorerPageState extends State<ExplorerPage> {
                         children: [
                           const Icon(Icons.place, size: 12, color: Colors.grey),
                           Text(
-                            site.location,
+                            site.localisation ?? "Lieu inconnu",
                             style: const TextStyle(
                               color: Colors.grey,
                               fontSize: 12,
@@ -442,7 +421,7 @@ class _ExplorerPageState extends State<ExplorerPage> {
                             color: Colors.grey,
                           ),
                           Text(
-                            'Capacité: ${site.capacity}',
+                            'Capacité: ${site.capacite}',
                             style: const TextStyle(
                               color: Colors.grey,
                               fontSize: 12,
@@ -469,8 +448,8 @@ class _ExplorerPageState extends State<ExplorerPage> {
             ),
             const SizedBox(height: 10),
             Text(
-              site.description.isNotEmpty
-                  ? site.description
+              (site.description != null && site.description!.isNotEmpty)
+                  ? site.description!
                   : 'Aucune description disponible pour ce site.',
               style: const TextStyle(
                 color: Colors.black87,
@@ -531,7 +510,7 @@ class _ExplorerPageState extends State<ExplorerPage> {
     );
   }
 
-  Widget _buildSiteList() {
+  Widget _buildSiteList(List<SiteModel> sites) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -551,11 +530,11 @@ class _ExplorerPageState extends State<ExplorerPage> {
           child: ListView.builder(
             scrollDirection: Axis.horizontal,
             padding: const EdgeInsets.symmetric(horizontal: 16),
-            itemCount: _allSites.length,
+            itemCount: sites.length,
             itemBuilder: (context, i) {
-              final site = _allSites[i];
+              final site = sites[i];
               return GestureDetector(
-                onTap: () => _onSiteTapped(i),
+                onTap: () => _onSiteTapped(i, sites),
                 child: Container(
                   width: 160,
                   margin: const EdgeInsets.only(right: 12, bottom: 16),
@@ -605,7 +584,7 @@ class _ExplorerPageState extends State<ExplorerPage> {
                       ),
                       const SizedBox(height: 8),
                       Text(
-                        site.name,
+                        site.nom,
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
                         style: const TextStyle(
@@ -627,7 +606,7 @@ class _ExplorerPageState extends State<ExplorerPage> {
                           ),
                           const SizedBox(width: 6),
                           Text(
-                            '${site.pricePerNight} DT',
+                            '${site.prixNuit} DT',
                             style: const TextStyle(
                               fontSize: 11,
                               color: Colors.grey,

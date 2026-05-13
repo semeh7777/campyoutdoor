@@ -6,6 +6,8 @@ class UserModel {
   final String? phone;
   final String? status;
   final DateTime? joinedDate;
+  final int? siteId;
+  final int? sortieId;
 
   UserModel({
     required this.id,
@@ -15,6 +17,8 @@ class UserModel {
     this.phone,
     this.status,
     this.joinedDate,
+    this.siteId,
+    this.sortieId,
   });
 
   factory UserModel.fromJson(Map<String, dynamic> json) {
@@ -26,6 +30,8 @@ class UserModel {
       phone: json['phone'] as String? ?? json['telephone'] as String?,
       status: json['status'] as String?,
       joinedDate: json['created_at'] != null ? DateTime.parse(json['created_at']) : null,
+      siteId: json['site_id'] as int?,
+      sortieId: json['sortie_id'] as int?,
     );
   }
 }

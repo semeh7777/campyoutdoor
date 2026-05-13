@@ -1,11 +1,24 @@
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
-import 'package:device_preview/device_preview.dart';
+import 'package:provider/provider.dart';
+import 'package:pfe_app/provider/auth_provider.dart';
+import 'package:pfe_app/provider/site_provider.dart';
+import 'package:pfe_app/provider/sortie_provider.dart';
+import 'package:pfe_app/provider/payment_provider.dart';
 import 'package:pfe_app/screens/profile/profile.dart';
 import 'package:pfe_app/screens/splashScreen/splash_screen.dart';
 
 void main() {
-  runApp(MyApp());
+  runApp(
+    MultiProvider(
+      providers: [
+        ChangeNotifierProvider(create: (_) => AuthProvider()),
+        ChangeNotifierProvider(create: (_) => SiteProvider()),
+        ChangeNotifierProvider(create: (_) => SortieProvider()),
+        ChangeNotifierProvider(create: (_) => PaymentProvider()),
+      ],
+      child: const MyApp(),
+    ),
+  );
 }
 
 class MyApp extends StatelessWidget {

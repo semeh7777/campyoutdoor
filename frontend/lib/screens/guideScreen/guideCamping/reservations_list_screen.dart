@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:pfe_app/services/api_service.dart';
-import 'package:pfe_app/services/auth_service.dart';
+import 'package:provider/provider.dart';
+import 'package:pfe_app/provider/auth_provider.dart';
 import 'dart:convert';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -24,8 +25,8 @@ class _ReservationsListScreenState extends State<ReservationsListScreen> {
   Future<void> _fetchReservations() async {
     setState(() => _isLoading = true);
     try {
-      final user = await AuthService.getCurrentUser();
-      final guideId = user['id'];
+      final auth = context.read<AuthProvider>();
+      final guideId = auth.user?.id;
       
       if (guideId == null) return;
 

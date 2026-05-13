@@ -8,7 +8,9 @@ router.get('/', async (req, res) => {
     try {
         const query = `
             SELECT s.*, 
-                   (SELECT COUNT(*) FROM site_reservations sr WHERE sr.site_id = s.id) AS reservations_count
+                   (SELECT COUNT(*) FROM site_reservations sr WHERE sr.site_id = s.id) AS reservations_count,
+                   (SELECT COALESCE(AVG(note), 0) FROM evaluations e WHERE e.site_id = s.id) AS avg_rating,
+                   (SELECT COUNT(*) FROM evaluations e WHERE e.site_id = s.id) AS review_count
             FROM sites s 
             ORDER BY s.created_at DESC
         `;
@@ -26,7 +28,9 @@ router.get('/:id', async (req, res) => {
     try {
         const query = `
             SELECT s.*, 
-                   (SELECT COUNT(*) FROM site_reservations sr WHERE sr.site_id = s.id) AS reservations_count
+                   (SELECT COUNT(*) FROM site_reservations sr WHERE sr.site_id = s.id) AS reservations_count,
+                   (SELECT COALESCE(AVG(note), 0) FROM evaluations e WHERE e.site_id = s.id) AS avg_rating,
+                   (SELECT COUNT(*) FROM evaluations e WHERE e.site_id = s.id) AS review_count
             FROM sites s 
             WHERE s.id = ?
         `;
