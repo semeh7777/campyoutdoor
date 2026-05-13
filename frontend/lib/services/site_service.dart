@@ -2,9 +2,9 @@ import 'dart:convert'; //bech nesta3mil jsonDecode fiha bech nconvertiw response
 import 'package:pfe_app/models/site_model.dart';
 import 'package:pfe_app/services/api_service.dart';
 
-class SiteController { //controller mta3 site li fih les fonctions mta3 getAllSites, createSite, updateSite, w deleteSite bech nesta3milhom fi les screens mta3 site
-  SiteController._();
-  static final SiteController instance = SiteController._();
+class SiteService { //service mta3 site li fih les fonctions mta3 getAllSites, createSite, updateSite, w deleteSite bech nesta3milhom fi les screens mta3 site
+  SiteService._();
+  static final SiteService instance = SiteService._();
 
   Future<List<SiteModel>> getAllSites() async { //fonction mta3 getAllSites, tasta3mil ApiService bech taamel get request lel endpoint /sites w traja3 liste mta3 SiteModel
     final response = await ApiService.get('/sites');

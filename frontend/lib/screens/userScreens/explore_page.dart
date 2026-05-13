@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:pfe_app/provider/site_provider.dart';
 import 'package:pfe_app/models/site_model.dart';
-import 'package:pfe_app/screens/userScreens/sites.dart';
 import 'package:pfe_app/screens/userScreens/create_outing_page.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
@@ -162,7 +161,7 @@ class _ExplorerPageState extends State<ExplorerPage> {
                                                   shape: BoxShape.circle,
                                                   boxShadow: [
                                                     BoxShadow(
-                                                      color: Colors.black.withOpacity(0.2),
+                                                      color: Colors.black.withValues(alpha: 0.2),
                                                       blurRadius: 8,
                                                       offset: const Offset(0, 3),
                                                     ),
@@ -187,7 +186,7 @@ class _ExplorerPageState extends State<ExplorerPage> {
                                                     borderRadius: BorderRadius.circular(8),
                                                     boxShadow: [
                                                       BoxShadow(
-                                                        color: Colors.black.withOpacity(0.1),
+                                                        color: Colors.black.withValues(alpha: 0.1),
                                                         blurRadius: 4,
                                                       ),
                                                     ],
@@ -222,7 +221,7 @@ class _ExplorerPageState extends State<ExplorerPage> {
                               vertical: 5,
                             ),
                             decoration: BoxDecoration(
-                              color: Colors.white.withOpacity(0.85),
+                              color: Colors.white.withValues(alpha: 0.85),
                               borderRadius: BorderRadius.circular(10),
                             ),
                             child: Text(
@@ -253,7 +252,7 @@ class _ExplorerPageState extends State<ExplorerPage> {
                                     borderRadius: BorderRadius.circular(8),
                                     boxShadow: [
                                       BoxShadow(
-                                        color: Colors.black.withOpacity(0.1),
+                                        color: Colors.black.withValues(alpha: 0.1),
                                         blurRadius: 4,
                                       ),
                                     ],
@@ -277,7 +276,7 @@ class _ExplorerPageState extends State<ExplorerPage> {
                                     borderRadius: BorderRadius.circular(8),
                                     boxShadow: [
                                       BoxShadow(
-                                        color: Colors.black.withOpacity(0.1),
+                                        color: Colors.black.withValues(alpha: 0.1),
                                         blurRadius: 4,
                                       ),
                                     ],
@@ -301,7 +300,7 @@ class _ExplorerPageState extends State<ExplorerPage> {
                                     borderRadius: BorderRadius.circular(8),
                                     boxShadow: [
                                       BoxShadow(
-                                        color: Colors.black.withOpacity(0.1),
+                                        color: Colors.black.withValues(alpha: 0.1),
                                         blurRadius: 4,
                                       ),
                                     ],
@@ -361,7 +360,7 @@ class _ExplorerPageState extends State<ExplorerPage> {
           border: Border(top: BorderSide(color: site.iconColor, width: 4)),
           boxShadow: [
             BoxShadow(
-              color: site.iconColor.withOpacity(0.22),
+              color: site.iconColor.withValues(alpha: 0.22),
               blurRadius: 20,
               offset: const Offset(0, 6),
             ),
@@ -380,7 +379,7 @@ class _ExplorerPageState extends State<ExplorerPage> {
                     width: 50,
                     height: 50,
                     decoration: BoxDecoration(
-                      color: site.iconColor.withOpacity(0.12),
+                      color: site.iconColor.withValues(alpha: 0.12),
                     ),
                     child: site.images.isNotEmpty
                         ? Image.network(
@@ -547,7 +546,7 @@ class _ExplorerPageState extends State<ExplorerPage> {
                     ),
                     boxShadow: [
                       BoxShadow(
-                        color: site.iconColor.withOpacity(0.20),
+                        color: site.iconColor.withValues(alpha: 0.20),
                         blurRadius: 14,
                         offset: const Offset(0, 4),
                       ),
@@ -564,7 +563,7 @@ class _ExplorerPageState extends State<ExplorerPage> {
                           width: 40,
                           height: 40,
                           decoration: BoxDecoration(
-                            color: site.iconColor.withOpacity(0.12),
+                            color: site.iconColor.withValues(alpha: 0.12),
                           ),
                           child: site.images.isNotEmpty
                               ? Image.network(

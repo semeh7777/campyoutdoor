@@ -6,10 +6,8 @@ import 'package:pfe_app/models/outing_model.dart';
 import 'package:pfe_app/screens/userScreens/messages.dart';
 import 'package:pfe_app/screens/guideScreen/guideSortie/participants_list_screen.dart';
 import 'package:pfe_app/screens/profile/profile.dart'; 
-import 'package:pfe_app/screens/userScreens/create_outing_page.dart';
 import 'package:pfe_app/screens/userScreens/sorties.dart';
 import 'package:pfe_app/screens/guideScreen/guideSortie/program_screen.dart';
-import 'package:pfe_app/widgets/ai_chat_bubble.dart';
 
 class HomeScreenGuideSortie extends StatefulWidget {
   const HomeScreenGuideSortie({super.key});

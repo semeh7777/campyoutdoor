@@ -8,8 +8,6 @@ import 'package:pfe_app/screens/userScreens/messages.dart';
 import 'package:pfe_app/screens/guideScreen/guideCamping/reservations_list_screen.dart';
 import 'package:pfe_app/screens/profile/profile.dart'; 
 import 'package:pfe_app/screens/userScreens/sites.dart'; 
-import 'package:pfe_app/screens/guideScreen/guideCamping/materiels_guide_screen.dart';
-import 'package:pfe_app/widgets/ai_chat_bubble.dart';
 
 class HomeScreenGuideCamping extends StatefulWidget {
   const HomeScreenGuideCamping({super.key});

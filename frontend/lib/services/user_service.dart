@@ -2,9 +2,9 @@ import 'package:pfe_app/models/user_model.dart';
 import 'package:pfe_app/services/api_service.dart';
 import 'dart:convert';
 
-class UserController { //controller mta3 user li fih les fonctions mta3 getAllUsers, deleteUser, createUser, w updateUser bech nesta3milhom fi les screens mta3 user
-  static final UserController instance = UserController._();
-  UserController._();
+class UserService { //service mta3 user li fih les fonctions mta3 getAllUsers, deleteUser, createUser, w updateUser bech nesta3milhom fi les screens mta3 user
+  static final UserService instance = UserService._();
+  UserService._();
 
   Future<List<UserModel>> getAllUsers() async { //fonction mta3 getAllUsers, tasta3mil ApiService bech taamel get request lel endpoint /users w traja3 liste mta3 UserModel
     try {

@@ -5,7 +5,6 @@ import 'package:pfe_app/provider/site_provider.dart';
 import 'package:pfe_app/models/site_model.dart';
 import 'package:pfe_app/config/api_config.dart';
 import 'package:pfe_app/screens/userScreens/explore_page.dart';
-import 'package:flutter/foundation.dart';
 import 'package:pfe_app/widgets/input/custom_input.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';

@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart'; //design 
-import 'package:pfe_app/controllers/auth_controller.dart'; //controller mta3 auth
+import 'package:pfe_app/services/auth_service.dart'; //service mta3 auth
 import 'package:pfe_app/core/utils/app_utils.dart'; //utils mta3 app
 import 'package:pfe_app/widgets/buttons/custom_button.dart'; //button mta3 app
 import 'package:pfe_app/widgets/input/custom_input.dart'; //input mta3 app
@@ -28,7 +28,7 @@ class _ForgetPasswordState extends State<ForgetPassword> {
     setState(() => isLoading = true); 
 
     try {
-      final success = await AuthController.instance.forgotPassword(controllerEmail.text.trim()); 
+      final success = await AuthService.forgotPassword(controllerEmail.text.trim()); 
       if (success && mounted) {
         AppUtils.showSnackBar(context, "Lien de réinitialisation envoyé par email");
         Navigator.pop(context);

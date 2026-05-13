@@ -6,14 +6,10 @@ import 'package:pfe_app/provider/sortie_provider.dart';
 import 'package:pfe_app/models/site_model.dart';
 import 'package:pfe_app/models/outing_model.dart';
 import 'package:pfe_app/screens/userScreens/explore_page.dart';
-import 'package:pfe_app/screens/userScreens/sites.dart';
-import 'package:pfe_app/screens/userScreens/sorties.dart';
-import 'package:pfe_app/screens/userScreens/messages.dart';
 import 'package:pfe_app/screens/userScreens/create_outing_page.dart';
 import 'package:pfe_app/screens/userScreens/ai_chat_page.dart';
 import 'package:pfe_app/screens/userScreens/materiels_list_screen.dart';
 import 'package:pfe_app/screens/profile/profile.dart'; 
-import 'package:pfe_app/widgets/ai_chat_bubble.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -376,7 +372,7 @@ class _PopularSiteCard extends StatelessWidget {
         borderRadius: BorderRadius.circular(22),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(0.04),
+            color: Colors.black.withValues(alpha: 0.04),
             blurRadius: 12,
             offset: const Offset(0, 4),
           ),
@@ -396,7 +392,7 @@ class _PopularSiteCard extends StatelessWidget {
                     children: [
                       Container(
                         width: double.infinity,
-                        color: site.iconColor.withOpacity(0.1),
+                        color: site.iconColor.withValues(alpha: 0.1),
                         child: site.images.isNotEmpty
                             ? Image.network(
                                 site.getFirstImageUrl(),
@@ -484,7 +480,7 @@ class _PopularSortieCard extends StatelessWidget {
         border: Border(left: BorderSide(color: sortie.color, width: 4)),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(0.04),
+            color: Colors.black.withValues(alpha: 0.04),
             blurRadius: 10,
             offset: const Offset(0, 4),
           ),
@@ -512,7 +508,7 @@ class _PopularSortieCard extends StatelessWidget {
                         sortie.getFirstImageUrl(),
                         fit: BoxFit.cover,
                         errorBuilder: (context, error, stackTrace) => Container(
-                          color: sortie.color.withOpacity(0.1),
+                          color: sortie.color.withValues(alpha: 0.1),
                           child: Icon(sortie.icon, color: sortie.color, size: 24),
                         ),
                       ),
@@ -523,7 +519,7 @@ class _PopularSortieCard extends StatelessWidget {
                     flex: 1,
                     child: Container(
                       width: double.infinity,
-                      color: sortie.color.withOpacity(0.1),
+                      color: sortie.color.withValues(alpha: 0.1),
                       child: Icon(sortie.icon, color: sortie.color, size: 24),
                     ),
                   ),
@@ -630,7 +626,7 @@ class _ActionCard extends StatelessWidget {
           borderRadius: BorderRadius.circular(20),
           boxShadow: [
             BoxShadow(
-              color: gradientColors.last.withOpacity(0.45),
+              color: gradientColors.last.withValues(alpha: 0.45),
               blurRadius: 14,
               offset: const Offset(0, 6),
             ),

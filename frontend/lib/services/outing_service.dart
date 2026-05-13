@@ -2,9 +2,9 @@ import 'dart:convert'; //bech nesta3mil jsonDecode fiha bech nconvertiw response
 import 'package:pfe_app/models/outing_model.dart'; //model mta3 outing li fih les champs mta3 sortie w fonction fromJson bech nconvertiw data mta3 api lobjet OutingModel
 import 'package:pfe_app/services/api_service.dart'; //service mta3 api li fih les fonctions mta3 get, post, put, w delete bech nesta3milhom fiha bech naamel appels mta3 api fi controller mta3 outing
 
-class OutingController { //controller mta3 outing li fih les fonctions mta3 getAllOutings, createOuting, updateOuting, w deleteOuting bech nesta3milhom fi les screens mta3 outing
-  OutingController._();
-  static final OutingController instance = OutingController._();
+class OutingService { //service mta3 outing li fih les fonctions mta3 getAllOutings, createOuting, updateOuting, w deleteOuting bech nesta3milhom fi les screens mta3 outing
+  OutingService._();
+  static final OutingService instance = OutingService._();
 
   Future<List<OutingModel>> getAllOutings() async { //fonction mta3 getAllOutings, tasta3mil ApiService bech taamel get request lel endpoint /sorties w traja3 liste mta3 OutingModel
     final response = await ApiService.get('/sorties');
