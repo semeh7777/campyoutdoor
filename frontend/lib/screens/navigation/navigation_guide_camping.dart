@@ -4,6 +4,7 @@ import 'package:pfe_app/screens/guideScreen/guideCamping/home_screen_guide_campi
 import 'package:pfe_app/screens/guideScreen/guideCamping/reservations_list_screen.dart';
 import 'package:pfe_app/screens/profile/profile.dart';
 import 'package:pfe_app/screens/userScreens/sites.dart';
+import 'package:pfe_app/screens/userScreens/experiences_feed.dart';
 import 'package:pfe_app/widgets/ai_chat_bubble.dart';
 
 class NavigationGuideCamping extends StatefulWidget {
@@ -16,11 +17,12 @@ class NavigationGuideCamping extends StatefulWidget {
 class _NavigationGuideCampingState extends State<NavigationGuideCamping> {
   int _selectedIndex = 0;
 
-  final List<Widget> _pages = [ // Liste des pages pour le guide de camping
+  final List<Widget> _pages = [
     const HomeTabGuideCamping(),
-    const Sites(onlyAssigned: false), //onlyAssigned false ya3ni les sites lkol
-    const Sites(onlyAssigned: true),  // onlyAssigned true ya3ni les sites li lguide m3ayen fihom
+    const Sites(onlyAssigned: false),
+    const Sites(onlyAssigned: true),
     const ReservationsListScreen(),
+    const ExperiencesFeedScreen(),
     const Profile(),
   ];
 
@@ -35,9 +37,10 @@ class _NavigationGuideCampingState extends State<NavigationGuideCamping> {
         height: 60.0,
         items: const <Widget>[
           Icon(Icons.home, size: 30, color: Colors.white),
-          Icon(Icons.explore_rounded, size: 30, color: Colors.white), 
-          Icon(Icons.store_rounded, size: 30, color: Colors.white), 
+          Icon(Icons.explore_rounded, size: 30, color: Colors.white),
+          Icon(Icons.store_rounded, size: 30, color: Colors.white),
           Icon(Icons.people_alt_rounded, size: 30, color: Colors.white),
+          Icon(Icons.landscape_rounded, size: 30, color: Colors.white),
           Icon(Icons.person, size: 30, color: Colors.white),
         ],
         color: const Color.fromARGB(255, 15, 46, 9),
