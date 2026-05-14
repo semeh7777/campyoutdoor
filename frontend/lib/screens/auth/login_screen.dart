@@ -52,7 +52,7 @@ class _LoginState extends State<Login> {
             context,
             MaterialPageRoute(builder: (_) => const Navigation()),
           );
-        } else if (normalizedRole == 'guide') {
+        } else if (normalizedRole != null && normalizedRole.startsWith('guide')) {
           if (user?.siteId != null) {
             Navigator.pushReplacement(
               context,

@@ -24,6 +24,7 @@ const programmeRoutes = require('./routes/programme');
 const paymentRoutes = require('./routes/payments');
 const evaluationRoutes = require('./routes/evaluations');
 const postRoutes = require('./routes/posts');
+const storyRoutes = require('./routes/stories');
 
 // Apply Routes
 app.use('/api/auth', authRoutes);
@@ -40,6 +41,7 @@ app.use('/api/programme', programmeRoutes);
 app.use('/api/payments', paymentRoutes);
 app.use('/api/evaluations', evaluationRoutes);
 app.use('/api/posts', postRoutes);
+app.use('/api/stories', storyRoutes);
 
 // Static folders
 app.use('/uploads', (req, res, next) => {
@@ -81,6 +83,8 @@ app.listen(PORT, async () => {
         await migratePosts();
         const migrateHiddenPosts = require('./migrate_hidden_posts');
         await migrateHiddenPosts();
+        const migrateStories = require('./migrate_stories');
+        await migrateStories();
     } catch (e) {
         console.error('Auto-migration failed:', e);
     }

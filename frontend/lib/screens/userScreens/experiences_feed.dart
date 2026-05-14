@@ -8,6 +8,7 @@ import 'package:pfe_app/provider/auth_provider.dart';
 import 'package:pfe_app/services/post_service.dart';
 import 'package:pfe_app/widgets/app_video_player.dart';
 import 'package:pfe_app/screens/profile/other_user_profile.dart';
+import 'package:pfe_app/screens/userScreens/stories_screen.dart';
 
 class ExperiencesFeedScreen extends StatefulWidget {
   const ExperiencesFeedScreen({super.key});
@@ -50,6 +51,9 @@ class _ExperiencesFeedScreenState extends State<ExperiencesFeedScreen> {
         child: SafeArea(
           child: Column(children: [
             _buildHeader(context, isDark),
+            // ── Stories bar ──
+            const StoriesBanner(),
+            Divider(height: 1, color: Colors.green.shade100),
             Expanded(child: _loading ? const Center(child: CircularProgressIndicator(color: Color(0xFF2E7D32))) : _buildFeed(isDark)),
           ]),
         ),

@@ -32,7 +32,7 @@ class _SplashScreenState extends State<SplashScreen> {
     
     if (authProvider.isAuthenticated) {
       final user = authProvider.user;
-      if (user?.role == 'guide') {
+      if (user?.role != null && user!.role.startsWith('guide')) {
         if (user?.siteId != null) {
           Navigator.of(context).pushReplacement(
             MaterialPageRoute(builder: (_) => const NavigationGuideCamping()),
