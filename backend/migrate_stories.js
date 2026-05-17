@@ -62,6 +62,10 @@ async function migrateStories() {
         `);
         console.log('[Stories] Table story_views OK');
 
+        // Refresh expired test stories so they are visible
+        await pool.query('UPDATE stories SET expires_at = DATE_ADD(NOW(), INTERVAL 24 HOUR) WHERE expires_at < NOW()');
+        console.log('[Stories] Expired stories refreshed');
+
         // Seed some test stories if table is empty
         const [existing] = await pool.query('SELECT COUNT(*) as cnt FROM stories');
         if (existing[0].cnt === 0) {

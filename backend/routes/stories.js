@@ -38,7 +38,7 @@ router.get('/', authMiddleware, async (req, res) => {
             SELECT
                 s.*,
                 u.nom AS author_name,
-                NULL AS author_avatar,
+                (SELECT url FROM photos p WHERE p.user_id = s.user_id ORDER BY p.created_at DESC LIMIT 1) AS author_avatar,
                 (SELECT COUNT(*) FROM story_reactions sr WHERE sr.story_id = s.id) AS reactions_count,
                 (SELECT COUNT(*) FROM story_replies srp WHERE srp.story_id = s.id) AS replies_count,
                 (SELECT COUNT(*) FROM story_views sv WHERE sv.story_id = s.id) AS views_count,
@@ -170,7 +170,8 @@ router.post('/:id/react', authMiddleware, async (req, res) => {
 router.get('/:id/replies', authMiddleware, async (req, res) => {
     try {
         const [replies] = await pool.query(`
-            SELECT sr.*, u.nom AS author_name, NULL AS author_avatar
+            SELECT sr.*, u.nom AS author_name, 
+                   (SELECT url FROM photos p WHERE p.user_id = sr.user_id ORDER BY p.created_at DESC LIMIT 1) AS author_avatar
             FROM story_replies sr
             JOIN users u ON u.id = sr.user_id
             WHERE sr.story_id = ?
@@ -196,7 +197,8 @@ router.post('/:id/replies', authMiddleware, async (req, res) => {
             [req.params.id, req.userId, content]
         );
         const [rows] = await pool.query(`
-            SELECT sr.*, u.nom AS author_name, NULL AS author_avatar
+            SELECT sr.*, u.nom AS author_name, 
+                   (SELECT url FROM photos p WHERE p.user_id = sr.user_id ORDER BY p.created_at DESC LIMIT 1) AS author_avatar
             FROM story_replies sr JOIN users u ON u.id = sr.user_id
             WHERE sr.id = ?
         `, [result.insertId]);

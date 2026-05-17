@@ -19,6 +19,7 @@ class ExperiencesFeedScreen extends StatefulWidget {
 class _ExperiencesFeedScreenState extends State<ExperiencesFeedScreen> {
   List<PostModel> _posts = [];
   bool _loading = true;
+  int _refreshCount = 0;
 
   @override
   void initState() {
@@ -27,7 +28,10 @@ class _ExperiencesFeedScreenState extends State<ExperiencesFeedScreen> {
   }
 
   Future<void> _load() async {
-    setState(() => _loading = true);
+    setState(() { 
+      _loading = true;
+      _refreshCount++;
+    });
     try {
       final posts = await PostService.fetchPosts();
       if (mounted) setState(() { _posts = posts; _loading = false; });
@@ -52,7 +56,7 @@ class _ExperiencesFeedScreenState extends State<ExperiencesFeedScreen> {
           child: Column(children: [
             _buildHeader(context, isDark),
             // ── Stories bar ──
-            const StoriesBanner(),
+            StoriesBanner(key: ValueKey(_refreshCount)),
             Divider(height: 1, color: Colors.green.shade100),
             Expanded(child: _loading ? const Center(child: CircularProgressIndicator(color: Color(0xFF2E7D32))) : _buildFeed(isDark)),
           ]),

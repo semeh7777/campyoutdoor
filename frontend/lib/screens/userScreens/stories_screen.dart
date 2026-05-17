@@ -60,8 +60,8 @@ class _StoriesBannerState extends State<StoriesBanner> {
     final me = context.read<AuthProvider>().user;
 
     return Container(
-      height: 180, 
-      margin: const EdgeInsets.symmetric(vertical: 10),
+      height: 120, // Height for circular bubbles
+      margin: const EdgeInsets.symmetric(vertical: 5),
       child: _loading
           ? const Center(child: SizedBox(width: 24, height: 24, child: CircularProgressIndicator(strokeWidth: 2, color: Color(0xFF2E7D32))))
           : ListView(
@@ -69,16 +69,16 @@ class _StoriesBannerState extends State<StoriesBanner> {
               padding: const EdgeInsets.symmetric(horizontal: 16),
               children: [
                 _AddStoryBubble(onCreated: _load, isDark: isDark, userName: me?.name ?? 'Moi'),
-                const SizedBox(width: 10),
+                const SizedBox(width: 15),
                 ..._grouped.map((group) => Padding(
-                  padding: const EdgeInsets.only(right: 10),
+                  padding: const EdgeInsets.only(right: 15),
                   child: _StoryBubble(
                     stories: group,
                     onViewed: _load,
                   ),
                 )),
                 if (_stories.isEmpty && !_loading)
-                  Center(child: Text('Aucune story', style: TextStyle(color: isDark ? Colors.white54 : Colors.grey))),
+                  Center(child: Text('Aucune story', style: TextStyle(color: isDark ? Colors.white54 : Colors.grey, fontSize: 12))),
               ],
             ),
     );
@@ -98,42 +98,38 @@ class _AddStoryBubble extends StatelessWidget {
         await Navigator.push(context, MaterialPageRoute(builder: (_) => const CreateStoryScreen()));
         onCreated();
       },
-      child: Container(
-        width: 110,
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(15),
-          color: isDark ? const Color(0xFF2A2A2A) : Colors.grey.shade200,
-          boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.1), blurRadius: 4, offset: const Offset(0, 2))],
-        ),
-        child: Column(children: [
-          Expanded(
-            flex: 2,
-            child: Container(
-              decoration: BoxDecoration(
-                borderRadius: const BorderRadius.vertical(top: Radius.circular(15)),
-                gradient: LinearGradient(
-                  colors: [const Color(0xFF1B5E20), Colors.green.shade400],
-                  begin: Alignment.topLeft, end: Alignment.bottomRight,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Stack(
+            children: [
+              Container(
+                width: 76, height: 76,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  border: Border.all(color: Colors.grey.withValues(alpha: 0.3), width: 1),
+                ),
+                child: Center(
+                  child: Icon(Icons.add_rounded, color: isDark ? Colors.white70 : Colors.grey.shade700, size: 30),
                 ),
               ),
-              child: const Center(child: Icon(Icons.add_photo_alternate_rounded, color: Colors.white, size: 30)),
-            ),
-          ),
-          Expanded(
-            flex: 1,
-            child: Container(
-              width: double.infinity,
-              padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
-              child: const Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Text('Créer une', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold)),
-                  Text('story', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold)),
-                ],
+              Positioned(
+                bottom: 2, right: 2,
+                child: Container(
+                  padding: const EdgeInsets.all(2),
+                  decoration: const BoxDecoration(color: Colors.white, shape: BoxShape.circle),
+                  child: Container(
+                    padding: const EdgeInsets.all(4),
+                    decoration: const BoxDecoration(color: Color(0xFF2E7D32), shape: BoxShape.circle),
+                    child: const Icon(Icons.add, color: Colors.white, size: 14),
+                  ),
+                ),
               ),
-            ),
+            ],
           ),
-        ]),
+          const SizedBox(height: 6),
+          Text('Votre story', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w500, color: isDark ? Colors.white70 : Colors.black87)),
+        ],
       ),
     );
   }
@@ -157,71 +153,60 @@ class _StoryBubble extends StatelessWidget {
         ));
         onViewed();
       },
-      child: Container(
-        width: 110,
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(15),
-          image: (s.mediaUrl != null && s.isImage)
-              ? DecorationImage(image: NetworkImage(ApiConfig.normalizeUrl(s.mediaUrl!)), fit: BoxFit.cover)
-              : null,
-          color: (s.mediaUrl == null || !s.isImage) ? _hex(s.backgroundColor) : null,
-          boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.2), blurRadius: 6, offset: const Offset(0, 2))],
-        ),
-        child: Stack(
-          children: [
-            Container(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(
+            padding: const EdgeInsets.all(3),
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              gradient: allViewed
+                  ? null
+                  : const LinearGradient(
+                      colors: [Color(0xFF833AB4), Color(0xFFFD1D1D), Color(0xFFFCAF45)],
+                      begin: Alignment.topRight, end: Alignment.bottomLeft,
+                    ),
+              color: allViewed ? (isDark ? Colors.white24 : Colors.grey.shade300) : null,
+            ),
+            child: Container(
+              padding: const EdgeInsets.all(2),
               decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(15),
-                gradient: LinearGradient(
-                  colors: [Colors.black.withValues(alpha: 0.3), Colors.transparent, Colors.black.withValues(alpha: 0.5)],
-                  begin: Alignment.topCenter, end: Alignment.bottomCenter,
+                color: isDark ? Colors.black : Colors.white,
+                shape: BoxShape.circle,
+              ),
+              child: ClipOval(
+                child: SizedBox(
+                  width: 66, height: 66,
+                  child: s.mediaUrl != null && s.isImage
+                      ? Image.network(ApiConfig.normalizeUrl(s.mediaUrl!), fit: BoxFit.cover)
+                      : Container(
+                          color: _hex(s.backgroundColor),
+                          padding: const EdgeInsets.all(8),
+                          child: Center(
+                            child: Text(
+                              s.content ?? '',
+                              maxLines: 3,
+                              overflow: TextOverflow.ellipsis,
+                              textAlign: TextAlign.center,
+                              style: const TextStyle(color: Colors.white, fontSize: 8, fontWeight: FontWeight.bold),
+                            ),
+                          ),
+                        ),
                 ),
               ),
             ),
-            if (s.isText && s.content != null)
-              Center(
-                child: Padding(
-                  padding: const EdgeInsets.all(8.0),
-                  child: Text(
-                    s.content!,
-                    maxLines: 4,
-                    overflow: TextOverflow.ellipsis,
-                    textAlign: TextAlign.center,
-                    style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.bold),
-                  ),
-                ),
-              ),
-            Positioned(
-              top: 8, left: 8,
-              child: Container(
-                padding: const EdgeInsets.all(2),
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  border: Border.all(color: allViewed ? Colors.grey : const Color(0xFF1B5E20), width: 2),
-                ),
-                child: CircleAvatar(
-                  radius: 14,
-                  backgroundColor: const Color(0xFF2E7D32),
-                  backgroundImage: s.authorAvatar != null ? NetworkImage(ApiConfig.normalizeUrl(s.authorAvatar!)) : null,
-                  child: s.authorAvatar == null ? Text(s.authorName[0].toUpperCase(), style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.bold)) : null,
-                ),
-              ),
-            ),
-            Positioned(
-              bottom: 8, left: 8, right: 8,
-              child: Text(
-                s.authorName,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.bold, shadows: [Shadow(blurRadius: 2, color: Colors.black)]),
-              ),
-            ),
-          ],
-        ),
+          ),
+          const SizedBox(height: 6),
+          Text(
+            s.authorName.split(' ').first,
+            style: TextStyle(fontSize: 11, fontWeight: allViewed ? FontWeight.normal : FontWeight.w600, color: isDark ? Colors.white70 : Colors.black87),
+          ),
+        ],
       ),
     );
   }
 }
+
 
 
 // ═══════════════════════════════════════════════════════════════════════════════
