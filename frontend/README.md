@@ -1,6 +1,6 @@
 # 🏕️ CampyOutdoor – Smart Camping & Outdoor Platform
 
-\<p align="center">   \*\*Discover. Explore. Camp. Experience Nature.\*\* \</p>
+<p align="center">   Discover. Explore. Camp. Experience Nature.</p>
 
 CampyOutdoor is an innovative mobile application designed to simplify and enhance the camping and outdoor experience. The platform connects camping enthusiasts with professional guides and provides smart digital services to help users discover, organize, and enjoy outdoor adventures.
 
@@ -162,6 +162,5 @@ This project was developed for academic and educational purposes as part of a Fi
 
 ---
 
-\<p align="center">
-&#x20; \*\*CampyOutdoor – Explore More, Experience Nature! 🏕️\*\*
-\</p>
+<p align="center">
+&#x20; CampyOutdoor – Explore More, Experience Nature! 🏕️\</p>
